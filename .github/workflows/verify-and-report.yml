@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Verify and report
+
+on:
+  workflow_dispatch:
+    inputs:
+      runtime-digest:
+        description: SHA-256 digest (64 hex characters) of the compatible Living Proof reference image
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify-and-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate the reference image digest
+        id: runtime
+        env:
+          DIGEST: ${{ inputs.runtime-digest }}
+        run: |
+          if [[ ! "$DIGEST" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "::error::Supply the 64-character SHA-256 digest of the reference image."
+            exit 1
+          fi
+          echo "image=ghcr.io/living-proof-labs/livingproof@sha256:$DIGEST" >> "$GITHUB_OUTPUT"
+
+      # Run composite actions on the host; this exposes the image's Living Proof
+      # command to them without mixing host and container paths.
+      - name: Set up the Living Proof runtime
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
+        with:
+          step: setup-shim
+          image: ${{ steps.runtime.outputs.image }}
+
+      - name: Verify Unitree G1 in MuJoCo
+        uses: Living-Proof-Labs/verify-action@1de127650a7ee23862e70c6fd5cdda26628f0601 # v1.3.0
+        with:
+          config: .github/livingproof/verifier.json
+          output: ${{ runner.temp }}/livingproof-results
+          robot: g1
+          sim: mujoco
+
+      - name: Save the verification results
+        id: results
+        uses: Living-Proof-Labs/livingproof-results-github-actions@f6835d72299bb7e3d3da82eae41e708895b078b7 # v2.1.0
+        with:
+          source: ${{ runner.temp }}/livingproof-results
+
+      - name: Render the saved results
+        uses: Living-Proof-Labs/report-action@9c02a387a78e506831ec99ef3dc3af9496abb4c5 # v1.2.0
+        with:
+          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          output: ${{ runner.temp }}/livingproof-report
