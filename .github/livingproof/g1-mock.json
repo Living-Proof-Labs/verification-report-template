@@ -1,0 +1,12 @@
+{
+  "format": "livingproof-verifier-config/1.0.0",
+  "trial": {
+    "name": "g1-mock",
+    "evidence_manifest": "g1-mock-manifest.json"
+  },
+  "evaluators": [
+    {
+      "descriptor": "run-integrity.json"
+    }
+  ]
+}

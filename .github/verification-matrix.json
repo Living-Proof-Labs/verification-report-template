@@ -1,0 +1,8 @@
+[
+  {
+    "name": "g1-mock",
+    "robot": "g1",
+    "sim": "mock",
+    "config": ".github/livingproof/g1-mock.json"
+  }
+]
