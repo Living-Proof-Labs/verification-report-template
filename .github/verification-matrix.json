@@ -1,0 +1,8 @@
+[
+  {
+    "name": "g1-mujoco",
+    "robot": "g1",
+    "sim": "mujoco",
+    "config": ".github/livingproof/g1-mujoco.json"
+  }
+]
