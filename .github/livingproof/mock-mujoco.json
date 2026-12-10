@@ -1,0 +1,17 @@
+{
+  "format": "livingproof-verifier-config/1.0.0",
+  "trial": {
+    "name": "mock-mujoco",
+    "evidence_manifest": "mock-mujoco-manifest.json",
+    "world": {
+      "id": "hallway-open",
+      "version": "0.1.0"
+    },
+    "duration_s": 3
+  },
+  "evaluators": [
+    {
+      "descriptor": "run-integrity.json"
+    }
+  ]
+}
