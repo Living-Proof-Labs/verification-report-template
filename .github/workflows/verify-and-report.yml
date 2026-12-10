@@ -3,6 +3,11 @@ name: Verify and report
 
 on:
   workflow_dispatch:
+    inputs:
+      publish-pages:
+        description: Publish the generated report and its recorded data publicly on GitHub Pages
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
@@ -77,3 +82,30 @@ jobs:
         run: |
           test -s "$RUNNER_TEMP/livingproof-report/index.html"
           cmp "$VERIFIED_RUN" "$RUNNER_TEMP/livingproof-report/runs/$TRIAL_ID/run.json"
+
+      - name: Package the report for Pages
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/livingproof-report
+          include-hidden-files: true
+
+  deploy-report:
+    name: Deploy report
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+    needs: verify-and-report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy the standalone report
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
