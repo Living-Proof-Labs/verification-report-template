@@ -11,7 +11,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
-      - .github/verification-matrix.json
       - .github/livingproof/**
 
 permissions:
@@ -22,65 +21,36 @@ env:
   RUNTIME: ghcr.io/living-proof-labs/livingproof:4.8.7@sha256:b0b6b8cd9f72e0fb0fc1375bf2c764ddd88a853d4e7f2cbfb03086578d479ac2
 
 jobs:
-  plan:
-    name: Read robot/simulator pairs
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      cases: ${{ steps.matrix.outputs.cases }}
-      multiple: ${{ steps.matrix.outputs.multiple }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Validate explicit pairs
-        id: matrix
-        env:
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          set -euo pipefail
-          pairs=$(jq -ce '
-            def slug: if type == "string" then test("\\A[a-z0-9][a-z0-9-]{0,39}\\z") else false end;
-            def config_path: if type == "string" then
-              test("\\A\\.github/livingproof/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json\\z")
-            else false end;
-            def valid:
-              if type != "object" then false else
-                (keys | all(. == "name" or . == "robot" or . == "sim" or . == "config"))
-                and (.name | slug) and (.robot | slug) and (.sim | slug)
-                and (if has("config") then (.config | config_path) else .robot == "mock" and .sim == "mock" end)
-              end;
-            if type != "array" or length < 1 or length > 12 or (all(.[]; valid) | not) then
-              error("Provide 1–12 explicit pairs with name, robot and sim; non-mock pairs also need a .github/livingproof/*.json config.")
-            elif (map(.name) | unique | length) != length then
-              error("Pair names must be unique.")
-            else map(. + {config: (.config // "")}) end
-          ' .github/verification-matrix.json)
-          while IFS= read -r config; do
-            resolved=$(realpath -e -- "$config" || true)
-            if [[ "$resolved" != "$GITHUB_WORKSPACE/.github/livingproof/"* || ! -f "$resolved" ]]; then
-              printf 'Missing Verifier config: %s\n' "$config" >&2
-              exit 1
-            fi
-          done < <(jq -r '.[] | .config | select(length > 0)' <<< "$pairs")
-          # Dependency PRs check the cheap mock wiring, not every configured robot.
-          if [[ "$PR_AUTHOR" == 'renovate[bot]' ]]; then
-            pairs='[{"name":"mock","robot":"mock","sim":"mock","config":""}]'
-          fi
-          echo "cases=$pairs" >> "$GITHUB_OUTPUT"
-          echo "multiple=$(jq -r 'length > 1' <<< "$pairs")" >> "$GITHUB_OUTPUT"
-
   verify-and-report:
     name: Verify and report (${{ matrix.name }})
-    needs: plan
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.cases) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mock
+            robot: mock
+            sim: mock
+    env:
+      REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/reports/{0}', matrix.name) || '' }}
     steps:
+      - name: Check pair settings
+        env:
+          PAIR: ${{ matrix.name }}
+          ROBOT: ${{ matrix.robot }}
+          SIM: ${{ matrix.sim }}
+          CONFIG: ${{ matrix.config }}
+        run: |
+          if [[ ! "$PAIR" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]]; then
+            echo '::error::Use a lowercase, hyphen-separated matrix name.'
+            exit 1
+          fi
+          if [[ -z "$CONFIG" && ( "$ROBOT" != mock || "$SIM" != mock ) ]]; then
+            echo '::error::Set config in the matrix row for a non-mock pair.'
+            exit 1
+          fi
+
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         if: matrix.config != ''
         with:
@@ -139,7 +109,7 @@ jobs:
         uses: Living-Proof-Labs/report-action@b6faf5075a6def02e174a9e891ef669c177e0582 # v1.3.0
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
-          output: ${{ runner.temp }}/livingproof-report
+          output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
           artifact-name: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
       - name: Check that the report contains the original result
@@ -147,77 +117,38 @@ jobs:
           VERIFIED_RUN: ${{ steps.verify.outputs.run_json }}
           TRIAL_ID: ${{ steps.verify.outputs.run_id }}
         run: |
-          test -s "$RUNNER_TEMP/livingproof-report/index.html"
-          cmp "$VERIFIED_RUN" "$RUNNER_TEMP/livingproof-report/runs/$TRIAL_ID/run.json"
+          report="$RUNNER_TEMP/report-site$REPORT_SUBDIR"
+          test -s "$report/index.html"
+          cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
 
+      - name: Keep the first viewer at the Pages root
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1') && strategy.job-total > 1 && strategy.job-index == 0
+        run: cp -a "$RUNNER_TEMP/report-site$REPORT_SUBDIR/." "$RUNNER_TEMP/report-site/"
+
+      - name: Stage the verified viewer for Pages
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
+          path: ${{ runner.temp }}/report-site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
   collect-reports:
-    name: Collect standalone reports
-    needs: [plan, verify-and-report]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages) ||
-       (github.event_name == 'pull_request' && needs.plan.outputs.multiple == 'true'))
+    name: Bundle reports for Pages
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+    needs: verify-and-report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      actions: read
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/pair-reports
-
-      - name: Assemble the report site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          CASES: ${{ needs.plan.outputs.cases }}
-          MULTIPLE: ${{ needs.plan.outputs.multiple }}
-        run: |
-          set -euo pipefail
-          # A report can upload before that pair's final byte-comparison fails.
-          # Only package artifacts belonging to successful jobs in this attempt.
-          jobs=$(gh api --paginate \
-            "repos/$REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | [.name, .conclusion] | @tsv')
-          site="$RUNNER_TEMP/report-site"
-          mkdir -p "$site"
-          if [[ "$MULTIPLE" == true ]]; then
-            printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8">' \
-              '<title>Verification reports</title><h1>Verification reports</h1><ul>' > "$site/index.html"
-            touch "$site/.nojekyll"
-          fi
-          available=0
-          while IFS=$'\t' read -r name robot sim; do
-            source="$RUNNER_TEMP/pair-reports/livingproof-report-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$name"
-            job="Verify and report ($name)"
-            if ! grep -Fq "$job"$'\t' <<< "$jobs"; then
-              echo "::error::The current run attempt did not execute $name. Re-run all jobs to publish the complete matrix."
-              exit 1
-            fi
-            if grep -Fxq "$job"$'\t'success <<< "$jobs" && [[ -s "$source/index.html" && -f "$source/.nojekyll" ]]; then
-              available=$((available + 1))
-              if [[ "$MULTIPLE" == true ]]; then
-                mkdir -p "$site/$name"
-                cp -a "$source/." "$site/$name/"
-                printf '<li><a href="%s/">%s</a> (%s / %s)</li>\n' "$name" "$name" "$robot" "$sim" >> "$site/index.html"
-              else
-                cp -a "$source/." "$site/"
-              fi
-            elif [[ "$MULTIPLE" == true ]]; then
-              printf '<li>%s (%s / %s): report unavailable; see the workflow run.</li>\n' "$name" "$robot" "$sim" >> "$site/index.html"
-            fi
-          done < <(jq -r '.[] | [.name,.robot,.sim] | @tsv' <<< "$CASES")
-          if (( available == 0 )); then
-            echo "::error::No pair produced a verified report; nothing was packaged for Pages."
-            exit 1
-          fi
-          if [[ "$MULTIPLE" == true ]]; then printf '</ul></html>\n' >> "$site/index.html"; fi
-          printf 'Collected %s verified report(s).\n' "$available"
+          pattern: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/report-site
+          merge-multiple: true
 
       - name: Package the reports for Pages
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/report-site
@@ -225,9 +156,7 @@ jobs:
 
   deploy-report:
     name: Deploy report
-    if: >-
-      !cancelled() && needs.collect-reports.result == 'success' &&
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
     needs: collect-reports
     runs-on: ubuntu-24.04
     timeout-minutes: 12
