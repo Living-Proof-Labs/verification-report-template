@@ -6,7 +6,7 @@ Build robots? Run simulation tests for one model or a whole set, then see what h
 
 1. Click **Use this template** to create a repo.
 2. Go to **Actions → Verify and report → Run workflow**.
-3. Open the report in the run’s **Artifacts**.
+3. Download the report artifact, unzip it, and open `index.html`.
 
 The starter uses a mock robot and simulator. [See the live sample report](https://docs.livingprooflabs.com/verification-report-template/).
 
