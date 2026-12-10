@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
+      - .github/verification-matrix.json
+      - .github/livingproof/**
 
 permissions:
   contents: read
@@ -20,10 +22,70 @@ env:
   RUNTIME: ghcr.io/living-proof-labs/livingproof:4.8.7@sha256:b0b6b8cd9f72e0fb0fc1375bf2c764ddd88a853d4e7f2cbfb03086578d479ac2
 
 jobs:
+  plan:
+    name: Read robot/simulator pairs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      cases: ${{ steps.matrix.outputs.cases }}
+      multiple: ${{ steps.matrix.outputs.multiple }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate explicit pairs
+        id: matrix
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          pairs=$(jq -ce '
+            def slug: if type == "string" then test("\\A[a-z0-9][a-z0-9-]{0,39}\\z") else false end;
+            def config_path: if type == "string" then
+              test("\\A\\.github/livingproof/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.json\\z")
+            else false end;
+            def valid:
+              if type != "object" then false else
+                (keys | all(. == "name" or . == "robot" or . == "sim" or . == "config"))
+                and (.name | slug) and (.robot | slug) and (.sim | slug)
+                and (if has("config") then (.config | config_path) else .robot == "mock" and .sim == "mock" end)
+              end;
+            if type != "array" or length < 1 or length > 12 or (all(.[]; valid) | not) then
+              error("Provide 1–12 explicit pairs with name, robot and sim; non-mock pairs also need a .github/livingproof/*.json config.")
+            elif (map(.name) | unique | length) != length then
+              error("Pair names must be unique.")
+            else map(. + {config: (.config // "")}) end
+          ' .github/verification-matrix.json)
+          while IFS= read -r config; do
+            resolved=$(realpath -e -- "$config" || true)
+            if [[ "$resolved" != "$GITHUB_WORKSPACE/.github/livingproof/"* || ! -f "$resolved" ]]; then
+              printf 'Missing Verifier config: %s\n' "$config" >&2
+              exit 1
+            fi
+          done < <(jq -r '.[] | .config | select(length > 0)' <<< "$pairs")
+          # Dependency PRs check the cheap mock wiring, not every configured robot.
+          if [[ "$PR_AUTHOR" == 'renovate[bot]' ]]; then
+            pairs='[{"name":"mock","robot":"mock","sim":"mock","config":""}]'
+          fi
+          echo "cases=$pairs" >> "$GITHUB_OUTPUT"
+          echo "multiple=$(jq -r 'length > 1' <<< "$pairs")" >> "$GITHUB_OUTPUT"
+
   verify-and-report:
+    name: Verify and report (${{ matrix.name }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.cases) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: matrix.config != ''
+        with:
+          persist-credentials: false
+
       # The Actions run on the host; Living Proof runs in the pinned image.
       - name: Set up Living Proof
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
@@ -32,6 +94,7 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       - name: Find the mock evaluator
+        if: matrix.config == ''
         id: evaluator
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
         with:
@@ -39,22 +102,24 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       - name: Stage the mock trial config
+        if: matrix.config == ''
         id: trial
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
         with:
           step: stage-config
 
-      - name: Verify the mock trial
+      - name: Verify the configured pair
         id: verify
         uses: Living-Proof-Labs/verify-action@1de127650a7ee23862e70c6fd5cdda26628f0601 # v1.3.0
         with:
-          config: ${{ steps.trial.outputs.config-path }}
+          config: ${{ matrix.config || steps.trial.outputs.config-path }}
           output: ${{ runner.temp }}/livingproof-results
           evaluators: ${{ steps.evaluator.outputs.path }}
-          robot: mock
-          sim: mock
+          robot: ${{ matrix.robot }}
+          sim: ${{ matrix.sim }}
 
       - name: Check the mock verdict and simulator evidence
+        if: matrix.config == ''
         uses: Living-Proof-Labs/livingproof/.github/actions/system-test@eb4f41d1b6e7eb2aff9db02deff67074a69342d4 # v4.8.7
         with:
           step: verify-verdict
@@ -68,12 +133,14 @@ jobs:
         uses: Living-Proof-Labs/livingproof-results-github-actions@f6835d72299bb7e3d3da82eae41e708895b078b7 # v2.1.0
         with:
           source: ${{ runner.temp }}/livingproof-results
+          artifact-name: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@9c02a387a78e506831ec99ef3dc3af9496abb4c5 # v1.2.0
+        uses: Living-Proof-Labs/report-action@b6faf5075a6def02e174a9e891ef669c177e0582 # v1.3.0
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/livingproof-report
+          artifact-name: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
       - name: Check that the report contains the original result
         env:
@@ -83,17 +150,85 @@ jobs:
           test -s "$RUNNER_TEMP/livingproof-report/index.html"
           cmp "$VERIFIED_RUN" "$RUNNER_TEMP/livingproof-report/runs/$TRIAL_ID/run.json"
 
-      - name: Package the report for Pages
+
+  collect-reports:
+    name: Collect standalone reports
+    needs: [plan, verify-and-report]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages) ||
+       (github.event_name == 'pull_request' && needs.plan.outputs.multiple == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/pair-reports
+
+      - name: Assemble the report site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CASES: ${{ needs.plan.outputs.cases }}
+          MULTIPLE: ${{ needs.plan.outputs.multiple }}
+        run: |
+          set -euo pipefail
+          # A report can upload before that pair's final byte-comparison fails.
+          # Only package artifacts belonging to successful jobs in this attempt.
+          jobs=$(gh api --paginate \
+            "repos/$REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | [.name, .conclusion] | @tsv')
+          site="$RUNNER_TEMP/report-site"
+          mkdir -p "$site"
+          if [[ "$MULTIPLE" == true ]]; then
+            printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8">' \
+              '<title>Verification reports</title><h1>Verification reports</h1><ul>' > "$site/index.html"
+            touch "$site/.nojekyll"
+          fi
+          available=0
+          while IFS=$'\t' read -r name robot sim; do
+            source="$RUNNER_TEMP/pair-reports/livingproof-report-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$name"
+            job="Verify and report ($name)"
+            if ! grep -Fq "$job"$'\t' <<< "$jobs"; then
+              echo "::error::The current run attempt did not execute $name. Re-run all jobs to publish the complete matrix."
+              exit 1
+            fi
+            if grep -Fxq "$job"$'\t'success <<< "$jobs" && [[ -s "$source/index.html" && -f "$source/.nojekyll" ]]; then
+              available=$((available + 1))
+              if [[ "$MULTIPLE" == true ]]; then
+                mkdir -p "$site/$name"
+                cp -a "$source/." "$site/$name/"
+                printf '<li><a href="%s/">%s</a> (%s / %s)</li>\n' "$name" "$name" "$robot" "$sim" >> "$site/index.html"
+              else
+                cp -a "$source/." "$site/"
+              fi
+            elif [[ "$MULTIPLE" == true ]]; then
+              printf '<li>%s (%s / %s): report unavailable; see the workflow run.</li>\n' "$name" "$robot" "$sim" >> "$site/index.html"
+            fi
+          done < <(jq -r '.[] | [.name,.robot,.sim] | @tsv' <<< "$CASES")
+          if (( available == 0 )); then
+            echo "::error::No pair produced a verified report; nothing was packaged for Pages."
+            exit 1
+          fi
+          if [[ "$MULTIPLE" == true ]]; then printf '</ul></html>\n' >> "$site/index.html"; fi
+          printf 'Collected %s verified report(s).\n' "$available"
+
+      - name: Package the reports for Pages
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: ${{ runner.temp }}/livingproof-report
+          path: ${{ runner.temp }}/report-site
           include-hidden-files: true
 
   deploy-report:
     name: Deploy report
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
-    needs: verify-and-report
+    if: >-
+      !cancelled() && needs.collect-reports.result == 'success' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+    needs: collect-reports
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
