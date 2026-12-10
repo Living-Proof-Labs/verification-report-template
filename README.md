@@ -14,13 +14,15 @@ The reference Unitree G1 + MuJoCo trial is a follow-up once [the MuJoCo provider
 
 ## Choose robot and simulator pairs
 
-Edit [`.github/verification-matrix.json`](.github/verification-matrix.json). Each row is one pair, with a unique `name` and registered `robot` and `sim` names. The default runs only `mock` + `mock`. A custom pair also needs a `config` path under `.github/livingproof/` and a pinned runtime image that contains those providers. It does not inherit the mock evaluator.
+Edit `strategy.matrix.include` in [Verify and report](.github/workflows/verify-and-report.yml). Each row is one pair, with a unique URL-friendly `name` and registered `robot` and `sim` names. The default runs only `mock` + `mock`. A custom pair also needs a `config` path under `.github/livingproof/` and a pinned runtime image that contains those providers. It does not inherit the mock evaluator.
+
+Pull requests that change this workflow or its provider configs run the matrix. If your matrix gets expensive, remove the `pull_request` trigger and run it manually.
 
 ## Publish the report (optional)
 
 In **Settings → Pages**, set **Source** to **GitHub Actions**. Run **Verify and report** from `main` with **publish-pages** enabled. Open the URL in the workflow’s **Deploy report** job.
 
-Pages serves the reports directly, without the docs site or theme. One pair keeps its report at the root; multiple pairs get a landing page with a separate link for each report and an unavailable entry if a pair could not produce one. A recorded FAIL is still a report. If no report was verified, the existing site is left alone. Report files include the recorded run data, so publish only data you’re willing to make public.
+Pages serves the reports directly, without the docs site or theme. One pair keeps its report at the root. With multiple pairs, open `/<name>/` under the deployed site URL; there’s no generated landing page. A recorded FAIL or INCONCLUSIVE is still a report. If any job cannot produce a report, the run leaves the previous site in place. Report files include recorded run data, so publish only data you’re willing to make public.
 
 ## Releases
 
