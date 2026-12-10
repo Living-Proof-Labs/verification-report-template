@@ -3,16 +3,5 @@
     "name": "mock",
     "robot": "mock",
     "sim": "mock"
-  },
-  {
-    "name": "second-mock",
-    "robot": "mock",
-    "sim": "mock"
-  },
-  {
-    "name": "unavailable-smoke",
-    "robot": "mock",
-    "sim": "mock",
-    "config": ".github/livingproof/unavailable-smoke.json"
   }
 ]

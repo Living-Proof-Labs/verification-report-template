@@ -136,7 +136,7 @@ jobs:
           artifact-name: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@9a3f14b79f3b29893963dba8a27bf0231b10d978 # unreleased artifact-name feature; draft proof only
+        uses: Living-Proof-Labs/report-action@b6faf5075a6def02e174a9e891ef669c177e0582 # v1.3.0
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/livingproof-report
@@ -225,7 +225,9 @@ jobs:
 
   deploy-report:
     name: Deploy report
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+    if: >-
+      !cancelled() && needs.collect-reports.result == 'success' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
     needs: collect-reports
     runs-on: ubuntu-24.04
     timeout-minutes: 12
