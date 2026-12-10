@@ -32,17 +32,24 @@ jobs:
           - name: mock
             robot: mock
             sim: mock
-          - name: second-mock
-            robot: mock
-            sim: mock
     env:
       REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/{0}', matrix.name) || '' }}
     steps:
-      - name: Require a config for a non-mock pair
-        if: matrix.config == '' && (matrix.robot != 'mock' || matrix.sim != 'mock')
+      - name: Check pair settings
+        env:
+          PAIR: ${{ matrix.name }}
+          ROBOT: ${{ matrix.robot }}
+          SIM: ${{ matrix.sim }}
+          CONFIG: ${{ matrix.config }}
         run: |
-          echo '::error::Set config in the matrix row for a non-mock pair.'
-          exit 1
+          if [[ ! "$PAIR" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]]; then
+            echo '::error::Use a lowercase, hyphen-separated matrix name.'
+            exit 1
+          fi
+          if [[ -z "$CONFIG" && ( "$ROBOT" != mock || "$SIM" != mock ) ]]; then
+            echo '::error::Set config in the matrix row for a non-mock pair.'
+            exit 1
+          fi
 
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         if: matrix.config != ''
@@ -115,7 +122,7 @@ jobs:
           cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
 
       - name: Stage the verified viewer for Pages
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages)
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
@@ -126,7 +133,7 @@ jobs:
 
   collect-reports:
     name: Bundle reports for Pages
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
     needs: verify-and-report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -137,16 +144,15 @@ jobs:
           path: ${{ runner.temp }}/report-site
           merge-multiple: true
 
-      - name: Upload the assembled site for unpublished verification
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Package the reports for Pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          name: unpublished-matrix-site-preview
           path: ${{ runner.temp }}/report-site
           include-hidden-files: true
 
   deploy-report:
     name: Deploy report
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
     needs: collect-reports
     runs-on: ubuntu-24.04
     timeout-minutes: 12
