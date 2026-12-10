@@ -22,7 +22,7 @@ Pull requests that change this workflow or its provider configs run the matrix. 
 
 In **Settings → Pages**, set **Source** to **GitHub Actions**. Run **Verify and report** from `main` with **publish-pages** enabled. Open the URL in the workflow’s **Deploy report** job. To publish again, start a fresh run instead of using **Re-run jobs**.
 
-Pages serves the reports directly, without the docs site or theme. One pair keeps its report at the root. With multiple pairs, open `/<name>/` under the deployed site URL; there’s no generated landing page. A recorded FAIL or INCONCLUSIVE is still a report. If any job cannot produce a report, the run leaves the previous site in place. Report files include recorded run data, so publish only data you’re willing to make public.
+Pages serves the reports directly, without the docs site or theme. The site root opens the first pair’s report. With multiple pairs, each report is also at `reports/<name>/` under the deployed site URL; there’s no custom landing page. A recorded FAIL or INCONCLUSIVE is still a report. If any job cannot produce a report, the run leaves the previous site in place. Report files include recorded run data, so publish only data you’re willing to make public.
 
 ## Releases
 
