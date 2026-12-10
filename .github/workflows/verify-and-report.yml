@@ -32,9 +32,6 @@ jobs:
           - name: mock
             robot: mock
             sim: mock
-          - name: second-mock
-            robot: mock
-            sim: mock
     env:
       REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/reports/{0}', matrix.name) || '' }}
     steps:
@@ -125,11 +122,11 @@ jobs:
           cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
 
       - name: Keep the first viewer at the Pages root
-        if: github.event_name == 'pull_request' && strategy.job-total > 1 && strategy.job-index == 0
+        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1') && strategy.job-total > 1 && strategy.job-index == 0
         run: cp -a "$RUNNER_TEMP/report-site$REPORT_SUBDIR/." "$RUNNER_TEMP/report-site/"
 
       - name: Stage the verified viewer for Pages
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1')
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
@@ -140,7 +137,7 @@ jobs:
 
   collect-reports:
     name: Bundle reports for Pages
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
     needs: verify-and-report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -151,10 +148,9 @@ jobs:
           path: ${{ runner.temp }}/report-site
           merge-multiple: true
 
-      - name: Upload the assembled site for unpublished verification
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Package the reports for Pages
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          name: unpublished-matrix-site-preview
           path: ${{ runner.temp }}/report-site
           include-hidden-files: true
 
