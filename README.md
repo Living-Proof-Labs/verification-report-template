@@ -2,6 +2,8 @@
 
 A GitHub starter for running Living Proof Verify and Report in a repository you own.
 
+[See the published sample report](https://docs.livingprooflabs.com/verification-report-template/). It shows a mock run.
+
 1. Choose **Use this template**.
 2. Open **Actions → Verify and report → Run workflow**.
 3. Download the results and report artifacts from the completed run.
