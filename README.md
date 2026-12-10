@@ -1,15 +1,11 @@
 # Verification report template
 
-A GitHub template for verifying your robot in simulation and publishing the results with Living Proof. No application language, CLI, or custom secrets are required.
+A GitHub starter for running Living Proof Verify and Report in a repository you own.
 
-**Not ready to copy yet.** The published G1 and MuJoCo packages do not yet run together through the simulator contract. See [MuJoCo #382](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/issues/382).
+1. Choose **Use this template**.
+2. Open **Actions → Verify and report → Run workflow**.
+3. Download the results and report artifacts from the completed run.
 
-Once a compatible reference image is published:
+The starter uses a **mock robot and simulator**. A green run proves the workflow can save a result and render that exact result; it does not verify a real robot or deploy a site. No repository app code, CLI setup, or custom secrets are needed.
 
-1. Click **Use this template** to create your own repository.
-2. In **Actions → Verify and report**, run the workflow with the reference image digest. It selects the reference Unitree G1 and MuJoCo.
-3. Download the `livingproof-report-…` artifact from that run. Report reads the exact saved results artifact; it does not rerun verification or deploy a site.
-
-To bring your own robot, install its provider in your runtime and change `robot: g1` in the workflow. Keep `sim: mujoco` and the reporting steps. The trial inputs live in `.github/livingproof/`.
-
-This example records evidence and runs the integrity evaluator. It does not grade hallway capability.
+The reference Unitree G1 + MuJoCo trial is a follow-up once [the MuJoCo provider](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/issues/382) and compatible runtime are released.
