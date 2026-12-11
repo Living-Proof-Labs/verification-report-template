@@ -1,21 +1,52 @@
 # Verification report template
 
-A GitHub starter for running Living Proof Verify and Report in a repository you own.
+Build robots? Run simulation tests for one model or a whole set, then see what happened in reports from your own GitHub repo.
 
-1. Choose **Use this template**.
-2. Open **Actions → Verify and report → Run workflow**.
-3. Download the results and report artifacts from the completed run.
+## Get your first report
 
-The starter uses a **mock robot and simulator**. A green run proves the workflow can save a result and render that exact result; it does not verify a real robot. By default the workflow only uploads artifacts. No repository app code, CLI setup, or custom secrets are needed.
+1. Click **Use this template** to create a repo.
+2. Go to **Actions → Verify and report → Run workflow**.
+3. Download and unzip the report artifact. Serve the folder with a local web server, or [publish it with GitHub Pages](#share-a-report).
 
-The reference Unitree G1 + MuJoCo trial is a follow-up once [the MuJoCo provider](https://github.com/Living-Proof-Labs/livingproof-sim-mujoco/issues/382) and compatible runtime are released.
+The starter uses a mock robot and simulator. [See the live sample report](https://docs.livingprooflabs.com/verification-report-template/).
 
-## Publish the report (optional)
+## See how it fits together
 
-In **Settings → Pages**, set **Source** to **GitHub Actions**. Run **Verify and report** from `main` with **publish-pages** enabled. Open the URL in the workflow’s **Deploy report** job.
+```mermaid
+flowchart LR
+    A["Robot + simulator"] --> B["Verify"]
+    B --> C["Saved results"]
+    C --> D["Report"]
+```
 
-Pages serves only the standalone report, without the docs site or theme. The report includes its recorded run data, so turn this on only for results you’re willing to make public.
+The [workflow](.github/workflows/verify-and-report.yml) runs each pair in parallel. In short:
 
-## Releases
+```yaml
+# One row per robot/simulator pair
+strategy:
+  matrix:
+    include:
+      - name: mock
+        robot: mock
+        sim: mock
+```
 
-The [release workflow](.github/workflows/release.yml) uses Living Proof’s Release Action and Conventional Commits to publish GitHub releases from protected `main`. Protect `main` in your new repo to enable releases. Set the `RELEASES_ENABLED` repository variable to `false` to skip publishing. No custom secret is needed.
+```yaml
+# Each job, with inputs omitted
+steps:
+  - uses: Living-Proof-Labs/verify-action@v1.3.0
+  - uses: Living-Proof-Labs/livingproof-results-github-actions@v2.1.0
+  - uses: Living-Proof-Labs/report-action@v1.3.0
+```
+
+## Bring your own robot
+
+1. Implement the [robot interface](https://github.com/Living-Proof-Labs/livingproof-robot/blob/v1.4.2/README.md). See [how G1 implements it](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/blob/v2.10.0/src/lpl_g1/robot.py).
+2. Choose a [simulator provider](https://github.com/Living-Proof-Labs/livingproof-sim/blob/v1.5.0/README.md) and include both providers in your pinned runtime image.
+3. Add a matrix row with their registered names and a `config` path for your test. Run large matrices manually to keep PRs quick.
+
+## Share a report
+
+Enable **GitHub Actions** as the Pages source, then start a fresh run on `main` with **publish-pages** on. Open the URL in **Deploy report**. Only publish data you want public.
+
+For versioning, the [release workflow](.github/workflows/release.yml) publishes from protected `main`.
