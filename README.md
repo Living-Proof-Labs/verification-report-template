@@ -8,7 +8,7 @@ Build robots? Run simulation tests for one model or a whole set, then see what h
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Download and unzip the report artifact. Serve the folder with a local web server, or [publish it with GitHub Pages](#share-a-report).
 
-The starter uses a mock robot and simulator. [See the live sample report](https://docs.livingprooflabs.com/verification-report-template/).
+The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and simulator. [See the live sample report](https://docs.livingprooflabs.com/verification-report-template/) from the mock pair.
 
 ## See how it fits together
 
@@ -29,6 +29,10 @@ strategy:
       - name: mock
         robot: mock
         sim: mock
+      - name: g1-mujoco
+        robot: g1
+        sim: mujoco
+        config: .github/livingproof/g1-mujoco.json
 ```
 
 ```yaml

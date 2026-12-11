@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:4.8.7@sha256:b0b6b8cd9f72e0fb0fc1375bf2c764ddd88a853d4e7f2cbfb03086578d479ac2
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:5.0.3@sha256:bafbc4ca32b4b099389da47d7670ce9439c0a988bb904da65e83d12da792f1b7
 
 jobs:
   verify-and-report:
@@ -32,6 +32,10 @@ jobs:
           - name: mock
             robot: mock
             sim: mock
+          - name: g1-mujoco
+            robot: g1
+            sim: mujoco
+            config: .github/livingproof/g1-mujoco.json
     env:
       REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/reports/{0}', matrix.name) || '' }}
     steps:
