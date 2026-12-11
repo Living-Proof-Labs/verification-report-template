@@ -8,7 +8,7 @@ Build robots? Run simulation tests for one model or a whole set, then see what h
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Each pair uploads its own report artifact, `livingproof-report-<run>-<attempt>-<pair>`. Download and unzip one. Serve the folder with a local web server, or [publish it with GitHub Pages](#share-a-report).
 
-The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and simulator. [See the live sample report](https://docs.livingprooflabs.com/verification-report-template/) from the mock pair.
+The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and simulator. [See the live G1 report](https://docs.livingprooflabs.com/verification-report-template/).
 
 ## See how it fits together
 
@@ -26,13 +26,13 @@ The [workflow](.github/workflows/verify-and-report.yml) runs each pair in parall
 strategy:
   matrix:
     include:
-      - name: mock
-        robot: mock
-        sim: mock
       - name: g1-mujoco
         robot: g1
         sim: mujoco
         config: .github/livingproof/g1-mujoco.json
+      - name: mock
+        robot: mock
+        sim: mock
 ```
 
 ```yaml
@@ -51,6 +51,6 @@ steps:
 
 ## Share a report
 
-Enable **GitHub Actions** as the Pages source, then start a fresh run on `main` with **publish-pages** on. Open the URL in **Deploy report**. With more than one pair, each report is at `reports/<pair>/` under that URL. Only publish data you want public.
+Enable **GitHub Actions** as the Pages source, then start a fresh run on `main` with **publish-pages** on. Open the URL in **Deploy report**. With more than one pair, the first matrix row's report is at that URL and each pair's report is at `reports/<pair>/`. Only publish data you want public.
 
 For versioning, the [release workflow](.github/workflows/release.yml) publishes from protected `main`.

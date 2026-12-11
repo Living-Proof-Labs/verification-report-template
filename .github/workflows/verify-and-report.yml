@@ -29,13 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: mock
-            robot: mock
-            sim: mock
           - name: g1-mujoco
             robot: g1
             sim: mujoco
             config: .github/livingproof/g1-mujoco.json
+          - name: mock
+            robot: mock
+            sim: mock
     env:
       REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/reports/{0}', matrix.name) || '' }}
     steps:
