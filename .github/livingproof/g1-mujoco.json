@@ -4,6 +4,7 @@
     "name": "g1-mujoco",
     "evidence_manifest": "g1-mujoco-manifest.json",
     "world": {
+      "document": "hallway-open.json",
       "id": "hallway-open",
       "version": "0.1.0"
     },
