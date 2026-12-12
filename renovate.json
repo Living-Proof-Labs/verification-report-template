@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>Living-Proof-Labs/collaboration-guidelines:renovate-batching/leaves#v10.0.11"
+  ],
+  "enabledManagers": [
+    "renovate-config",
+    "github-actions",
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github\\/workflows\\/verify-and-report\\.yml$/"
+      ],
+      "matchStrings": [
+        "(?m)^  RUNTIME: ghcr\\.io/living-proof-labs/livingproof:(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)@(?<currentDigest>sha256:[0-9a-f]{64})[ \\t]*\\r?$"
+      ],
+      "depNameTemplate": "ghcr.io/living-proof-labs/livingproof",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the customer template's runtime on stable, full release tags.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/living-proof-labs/livingproof"
+      ],
+      "allowedVersions": "/^[0-9]+\\.[0-9]+\\.[0-9]+$/"
+    },
+    {
+      "description": "Review template updates before merging; keep real runs and Pages opt-in.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "automerge": false
+    }
+  ]
+}
