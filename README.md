@@ -52,7 +52,7 @@ strategy:
 ```yaml
 # Each job, with inputs omitted
 steps:
-  - uses: Living-Proof-Labs/verify-action@v1.3.0
+  - uses: Living-Proof-Labs/verify-action@v1.4.1
   - uses: Living-Proof-Labs/livingproof-results-github-actions@v2.1.0
   - uses: Living-Proof-Labs/report-action@v1.3.0
 ```
