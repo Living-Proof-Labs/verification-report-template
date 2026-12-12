@@ -12,11 +12,11 @@ The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and si
 
 ## What the G1 trial tests
 
-The G1 row runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v4.0.1/specs/scenarios/walk-hallway) scenario, revision 0.1.0, in the open hallway world. The robot starts at the entrance and is commanded to walk straight ahead at 0.5 m/s. It must reach the exit, 5.5 m along the route, within 27 s, stay upright, never touch a wall and stay within its lateral limit of the centreline.
+The G1 row runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v4.0.1/specs/scenarios/walk-hallway) scenario, revision 0.1.0, in the open hallway world. The scenario's route is 5.5 m from the entrance to the exit. The simulator does not apply the scenario's start pose yet, so the robot spawns at the hallway centre and reaches the exit after about 3 m. It is commanded to walk straight ahead at 0.5 m/s and must reach the exit within 27 s, stay upright, never touch a wall and stay within its lateral limit of the centreline.
 
 [`g1-mujoco.json`](.github/livingproof/g1-mujoco.json) sets everything the run needs:
 
-- `scenario`: `walk-hallway@0.1.0`. The verifier resolves its limits from the scenario parameter file that robot-capability-specs releases.
+- `scenario`: `walk-hallway@0.1.0`. The scenario evaluator grades against the copy of the scenario's limits it bundles, and records that copy's source in `thresholds.json`. Those limits match the robot-capability-specs release linked above.
 - `duration_s`: 27, the scenario's time limit (2 × 5.5 m ÷ 0.5 m/s + 5 s).
 - `command`: `{"velocity_command": [0.5, 0, 0]}`, the scenario's forward command.
 - `world`, `robot_profile` and `configuration_profile`: the world document, and copies of the G1 robot profile and its `playground` configuration profile from livingproof-unitree-g1 v5.0.1. The scenario's limits read the hallway width, the robot's width and class, and its fall height from them.
