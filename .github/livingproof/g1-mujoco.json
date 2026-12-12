@@ -3,16 +3,29 @@
   "trial": {
     "name": "g1-mujoco",
     "evidence_manifest": "g1-mujoco-manifest.json",
+    "scenario": "walk-hallway@0.1.0",
     "world": {
       "document": "hallway-open.json",
       "id": "hallway-open",
       "version": "0.1.0"
     },
-    "duration_s": 3
+    "robot_profile": "g1-robot.json",
+    "configuration_profile": "g1-playground.json",
+    "duration_s": 27,
+    "command": {
+      "velocity_command": [
+        0.5,
+        0,
+        0
+      ]
+    }
   },
   "evaluators": [
     {
       "descriptor": "run-integrity.json"
+    },
+    {
+      "descriptor": "scenario-evaluator.json"
     }
   ]
 }
