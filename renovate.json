@@ -15,7 +15,7 @@
         "/^\\.github\\/workflows\\/verify-and-report\\.yml$/"
       ],
       "matchStrings": [
-        "(?m)^  RUNTIME: ghcr\\.io/living-proof-labs/livingproof:(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)@(?<currentDigest>sha256:[0-9a-f]{64})[ \\t]*\\r?$"
+        "(?:^|\\r?\\n)  RUNTIME: ghcr\\.io/living-proof-labs/livingproof:(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)@(?<currentDigest>sha256:[0-9a-f]{64})[ \\t]*(?:\\r?\\n|$)"
       ],
       "depNameTemplate": "ghcr.io/living-proof-labs/livingproof",
       "datasourceTemplate": "docker",
