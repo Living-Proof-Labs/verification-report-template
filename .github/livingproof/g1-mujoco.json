@@ -5,10 +5,12 @@
     "evidence_manifest": "g1-mujoco-manifest.json",
     "scenario": "walk-hallway@0.2.0",
     "world": {
-      "document": "hallway-open.json",
+      "document": "catalog/worlds/worlds/hallway-open/0.2.0/world.json",
       "id": "hallway-open",
       "version": "0.2.0"
     },
+    "specs_root": "catalog/specs",
+    "worlds_root": "catalog/worlds",
     "robot_profile": "g1-robot.json",
     "configuration_profile": "g1-playground.json",
     "duration_s": 27,
