@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:16.0.0@sha256:39fbe74e938e54ea1a8c91eff0f03599625bcd558e2ed651e26553709e59405e
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.0.0@sha256:c060c01ae8e9b9e72794943b3f80c179f8cebeae274efc4ae226416a48819e63
 
 jobs:
   verify-and-report:
@@ -63,7 +63,7 @@ jobs:
 
       # The Actions run on the host; Living Proof runs in the pinned image.
       - name: Set up Living Proof
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@771a729ab17a37a13e0aaf4d5d752f2407df4de8 # v17.0.0
         with:
           step: setup-shim
           image: ${{ env.RUNTIME }}
@@ -71,7 +71,7 @@ jobs:
       - name: Find the mock evaluator
         if: matrix.config == ''
         id: evaluator
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@771a729ab17a37a13e0aaf4d5d752f2407df4de8 # v17.0.0
         with:
           step: check-image
           image: ${{ env.RUNTIME }}
@@ -79,7 +79,7 @@ jobs:
       - name: Stage the mock trial config
         if: matrix.config == ''
         id: trial
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@771a729ab17a37a13e0aaf4d5d752f2407df4de8 # v17.0.0
         with:
           step: stage-config
 
@@ -97,7 +97,7 @@ jobs:
 
       - name: Check the mock verdict and simulator evidence
         if: matrix.config == ''
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@771a729ab17a37a13e0aaf4d5d752f2407df4de8 # v17.0.0
         with:
           step: verify-verdict
           expected: PASS
@@ -107,13 +107,13 @@ jobs:
 
       - name: Save the verification results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@f6835d72299bb7e3d3da82eae41e708895b078b7 # v2.1.0
+        uses: Living-Proof-Labs/livingproof-results-github-actions@d54139d561946de04fbee3b0754e9b6e1f25c6f0 # v4.0.0
         with:
           source: ${{ runner.temp }}/livingproof-results
           artifact-name: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@b6faf5075a6def02e174a9e891ef669c177e0582 # v1.3.0
+        uses: Living-Proof-Labs/report-action@3b5d161f4c4c4588d8ae369de627899432c929f8 # v1.3.5
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
