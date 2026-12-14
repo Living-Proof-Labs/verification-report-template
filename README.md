@@ -14,7 +14,7 @@ The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and si
 
 The G1 row runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v5.0.0/specs/scenarios/walk-hallway) scenario, revision 0.2.0, in the open hallway world (hallway-open 0.2.0, which declares the hallway as its boundaries). The scenario's route is 5.5 m from the entrance to the exit. The simulator does not apply the scenario's start pose yet, so the robot spawns at the hallway centre and reaches the exit after about 3 m. It is commanded to walk straight ahead at 0.5 m/s and must reach the exit within 27 s, stay upright, never touch a wall and stay within its lateral limit of the centreline.
 
-[`g1-mujoco.json`](.github/livingproof/g1-mujoco.json) sets everything the run needs:
+[`g1-mujoco.json`](.github/livingproof/g1-mujoco.json) is a `livingproof-verifier-config/2.0.0` config and sets everything the run needs. It names no evidence manifest: the verifier writes that itself, copies the scenario spec and the world into the run, and names both in `run.json`.
 
 - `scenario`: `walk-hallway@0.2.0`. The scenario evaluator grades against the limits in `specs_root` (below), and records the sha256 of their canonical JSON in `thresholds.json`. Those limits match the robot-capability-specs release linked above.
 - `duration_s`: 27, the scenario's time limit (2 × 5.5 m ÷ 0.5 m/s + 5 s).
@@ -23,7 +23,7 @@ The G1 row runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-ca
 - `specs_root` and `worlds_root`: the two catalog checkouts the scenario evaluator grades walk-hallway 0.2.0 from. `catalog/specs` holds `specs/scenarios/walk-hallway/parameters.json` from robot-capability-specs v5.0.0, and `catalog/worlds` holds `worlds/hallway-open/0.2.0/world.json` from livingproof-worlds v2.0.0 (sha256 fe8c81dc891c91f5793529eccd4604e18dc3fdd817293416287e133bb8a7db61), which is also the `world` document. Both are byte copies in [`catalog`](.github/livingproof/catalog). The evaluator refuses the run without them, and it checks the world's sha256 against the one the run recorded.
 - Two evaluators: [Run Integrity](.github/livingproof/run-integrity.json), which checks that the evidence is complete, and the [scenario evaluator](.github/livingproof/scenario-evaluator.json), copied from livingproof-evaluator-scenario v1.17.1, which grades each step of the scenario.
 
-The report names the scenario and shows each step's verdict, and the run records a video of the trial. Both need the `livingproof` image 8.0.0 or later, pinned as `RUNTIME` in the workflow.
+The report names the scenario and shows each step's verdict, and the run records a video of the trial. A 2.0.0 config needs the `livingproof` image 16.0.0 or later (livingproof-verifier 18.0.0), pinned as `RUNTIME` in the workflow. Older images refuse it, and 16.0.0 refuses a 1.0.0 config, so move the config and `RUNTIME` together.
 
 ## See how it fits together
 
@@ -53,7 +53,7 @@ strategy:
 ```yaml
 # Each job, with inputs omitted
 steps:
-  - uses: Living-Proof-Labs/verify-action@v1.4.1
+  - uses: Living-Proof-Labs/verify-action@v1.5.2
   - uses: Living-Proof-Labs/livingproof-results-github-actions@v2.1.0
   - uses: Living-Proof-Labs/report-action@v1.3.0
 ```

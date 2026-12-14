@@ -18,7 +18,7 @@ permissions:
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:14.0.0@sha256:691d1d8fe31fcb4ffdd4ce8ac5971f2bf8425555f334788cadce3e9de83ebcba
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:16.0.0@sha256:39fbe74e938e54ea1a8c91eff0f03599625bcd558e2ed651e26553709e59405e
 
 jobs:
   verify-and-report:
@@ -58,11 +58,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         if: matrix.config != ''
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       # The Actions run on the host; Living Proof runs in the pinned image.
       - name: Set up Living Proof
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c7233b4e35d42a6987edcd8c507883ea7b57a9e3 # v14.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
         with:
           step: setup-shim
           image: ${{ env.RUNTIME }}
@@ -70,7 +71,7 @@ jobs:
       - name: Find the mock evaluator
         if: matrix.config == ''
         id: evaluator
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c7233b4e35d42a6987edcd8c507883ea7b57a9e3 # v14.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
         with:
           step: check-image
           image: ${{ env.RUNTIME }}
@@ -78,14 +79,16 @@ jobs:
       - name: Stage the mock trial config
         if: matrix.config == ''
         id: trial
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c7233b4e35d42a6987edcd8c507883ea7b57a9e3 # v14.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
         with:
           step: stage-config
 
       - name: Verify the configured pair
         id: verify
-        uses: Living-Proof-Labs/verify-action@605e90362e025169161b23b29beeb475971e4498 # v1.4.1
+        uses: Living-Proof-Labs/verify-action@a0b7dd28b06095ae45e0c4a822a1c5d843771abe # v1.5.2
         with:
+          # The commit this job checked out; on a pull request github.sha is a temporary merge commit.
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
           config: ${{ matrix.config || steps.trial.outputs.config-path }}
           output: ${{ runner.temp }}/livingproof-results
           evaluators: ${{ steps.evaluator.outputs.path }}
@@ -94,7 +97,7 @@ jobs:
 
       - name: Check the mock verdict and simulator evidence
         if: matrix.config == ''
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@c7233b4e35d42a6987edcd8c507883ea7b57a9e3 # v14.0.0
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@46e46bf1a3cfc577474d026b152fdf09bc3bb2e5 # v16.0.0
         with:
           step: verify-verdict
           expected: PASS
