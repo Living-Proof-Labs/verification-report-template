@@ -58,6 +58,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         if: matrix.config != ''
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       # The Actions run on the host; Living Proof runs in the pinned image.
@@ -84,8 +85,10 @@ jobs:
 
       - name: Verify the configured pair
         id: verify
-        uses: Living-Proof-Labs/verify-action@605e90362e025169161b23b29beeb475971e4498 # v1.4.1
+        uses: Living-Proof-Labs/verify-action@a0b7dd28b06095ae45e0c4a822a1c5d843771abe # v1.5.2
         with:
+          # The commit this job checked out; on a pull request github.sha is a temporary merge commit.
+          commit: ${{ github.event.pull_request.head.sha || github.sha }}
           config: ${{ matrix.config || steps.trial.outputs.config-path }}
           output: ${{ runner.temp }}/livingproof-results
           evaluators: ${{ steps.evaluator.outputs.path }}
