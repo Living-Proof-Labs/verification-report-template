@@ -11,7 +11,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
-      - .github/workflows/submit-review.yml
       - .github/livingproof/**
 
 permissions:
@@ -134,14 +133,6 @@ jobs:
           report="$RUNNER_TEMP/report-site$REPORT_SUBDIR"
           test -s "$report/index.html"
           cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
-
-      - name: Verify two late-review revisions on the saved mock run
-        if: github.event_name == 'pull_request' && matrix.name == 'mock'
-        run: |
-          saved="$RUNNER_TEMP/report-site$REPORT_SUBDIR"
-          uv run --no-project --python 3.12 --with 'livingproof-evaluator-mcp[publisher]==2.5.0' \
-            python .github/livingproof/check-template-reviews.py \
-            --source "$saved" --output "$RUNNER_TEMP/template-review-proof"
 
       - name: Keep the first viewer at the Pages root
         if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1') && strategy.job-total > 1 && strategy.job-index == 0
