@@ -113,7 +113,7 @@ jobs:
           run-id: ${{ steps.verify.outputs.run_id }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@bd14935e08f293ca9158b2f6f9f26e855ca6ca5d # v1.5.0
+        uses: Living-Proof-Labs/report-action@76f1a8699046d483c3027fca2bcb0abd43c347fa # v1.5.1
         with:
           target: ${{ github.repository }}
           workflow: verify-and-report.yml
