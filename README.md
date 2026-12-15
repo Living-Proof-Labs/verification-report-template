@@ -8,6 +8,8 @@ Build robots? Run simulation tests for one model or a whole set, then see what h
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Each pair uploads its own report artifact, `livingproof-report-<run>-<attempt>-<pair>`. Download and unzip one. Serve the folder with a local web server, or [publish it with GitHub Pages](#share-a-report).
 
+The original Results archive for each trial is named `livingproof-results-<run-id>-r1` using the saved Living Proof run ID. The report artifact names above stay the same.
+
 The starter runs two pairs: a real Unitree G1 in MuJoCo, and a mock robot and simulator. [See the live G1 report](https://docs.livingprooflabs.com/verification-report-template/).
 
 ## What the G1 trial tests
@@ -54,7 +56,7 @@ strategy:
 # Each job, with inputs omitted
 steps:
   - uses: Living-Proof-Labs/verify-action@v1.5.2
-  - uses: Living-Proof-Labs/livingproof-results-github-actions@v2.1.0
+  - uses: Living-Proof-Labs/livingproof-results-github-actions@v4.1.0
   - uses: Living-Proof-Labs/report-action@v1.3.0
 ```
 
