@@ -32,13 +32,6 @@
         "ghcr.io/living-proof-labs/livingproof"
       ],
       "allowedVersions": "/^[0-9]+\\.[0-9]+\\.[0-9]+$/"
-    },
-    {
-      "description": "Review template updates before merging; keep real runs and Pages opt-in.",
-      "matchPackageNames": [
-        "*"
-      ],
-      "automerge": false
     }
   ]
 }
