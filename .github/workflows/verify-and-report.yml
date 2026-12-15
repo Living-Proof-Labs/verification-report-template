@@ -107,10 +107,10 @@ jobs:
 
       - name: Save the verification results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@d54139d561946de04fbee3b0754e9b6e1f25c6f0 # v4.0.0
+        uses: Living-Proof-Labs/livingproof-results-github-actions@797b1182417dc1734ae09a32aab16757811889dc # v4.1.0
         with:
           source: ${{ runner.temp }}/livingproof-results
-          artifact-name: livingproof-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
+          run-id: ${{ steps.verify.outputs.run_id }}
 
       - name: Render the saved results
         uses: Living-Proof-Labs/report-action@3b5d161f4c4c4588d8ae369de627899432c929f8 # v1.3.5
@@ -123,7 +123,9 @@ jobs:
         env:
           VERIFIED_RUN: ${{ steps.verify.outputs.run_json }}
           TRIAL_ID: ${{ steps.verify.outputs.run_id }}
+          RESULTS_ARTIFACT: ${{ steps.results.outputs.artifact-name }}
         run: |
+          test "$RESULTS_ARTIFACT" = "livingproof-results-$TRIAL_ID-r1"
           report="$RUNNER_TEMP/report-site$REPORT_SUBDIR"
           test -s "$report/index.html"
           cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
