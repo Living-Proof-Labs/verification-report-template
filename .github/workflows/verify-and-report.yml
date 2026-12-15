@@ -119,6 +119,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Set up Living Proof
+        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@bc90c336870ed4fa3c53bcab3d2bacb197b3f7d9 # v17.0.8
+        with:
+          step: setup-shim
+          image: ${{ env.RUNTIME }}
+
       - name: Render the saved results
         uses: Living-Proof-Labs/report-action@1256600bb5d5e8de9ffe276c02725056cabd0f2d # v1.5.4
         with:
