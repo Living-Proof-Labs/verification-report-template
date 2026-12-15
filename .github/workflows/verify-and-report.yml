@@ -116,7 +116,11 @@ jobs:
       - name: Render the saved results
         uses: Living-Proof-Labs/report-action@bd14935e08f293ca9158b2f6f9f26e855ca6ca5d # v1.5.0
         with:
-          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          target: ${{ github.repository }}
+          workflow: verify-and-report.yml
+          prefix: livingproof-results-
+          limit: "20"
+          results-github-actions-version: "4.2.0"
           output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
           artifact-name: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
