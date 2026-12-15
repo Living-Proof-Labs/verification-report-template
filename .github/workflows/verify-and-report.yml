@@ -113,7 +113,7 @@ jobs:
           run-id: ${{ steps.verify.outputs.run_id }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@76f1a8699046d483c3027fca2bcb0abd43c347fa # v1.5.1
+        uses: Living-Proof-Labs/report-action@1256600bb5d5e8de9ffe276c02725056cabd0f2d # v1.5.4
         with:
           target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
           output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
