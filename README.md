@@ -60,27 +60,6 @@ steps:
   - uses: Living-Proof-Labs/report-action@v1.3.0
 ```
 
-## Record a late review
-
-Start with a retained original produced by **Verify and report** on `main`.
-Its Results archive is named `livingproof-results-<run-id>-r1`. Before
-submitting a review, inspect the primary observations, then get approval
-for the exact verdict, rationale, and submission mode.
-
-Set `LIVINGPROOF_REVIEW_ROOT` to the HTTPS base your review-report
-publisher uses. In **Actions → Record a late review**, supply the saved
-Living Proof run ID, the SHA-256 of the exact original or current
-predecessor `run.json`, and the approved review. Dry run is on by default.
-A non-dry submission writes a new Results revision and a standalone
-report artifact, without starting the robot or changing the original or
-recorded grade. Every revision for that run renders the same path under
-the configured base.
-
-The receiver does not deploy Pages. A public publisher should select only
-runs explicitly approved for Pages and use the latest verified revision
-of each. Do not substitute a repository-wide artifact prefix for that
-selection. The original and predecessor Results must still be retained.
-
 ## Bring your own robot
 
 1. Implement the [robot interface](https://github.com/Living-Proof-Labs/livingproof-robot/blob/v1.4.2/README.md). See [how G1 implements it](https://github.com/Living-Proof-Labs/livingproof-unitree-g1/blob/v2.10.0/src/lpl_g1/robot.py).
