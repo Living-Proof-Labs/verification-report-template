@@ -8,6 +8,9 @@ on:
         description: Publish the generated report and its recorded data publicly on GitHub Pages
         type: boolean
         default: false
+  push:
+    branches:
+      - main
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
@@ -115,7 +118,11 @@ jobs:
       - name: Render the saved results
         uses: Living-Proof-Labs/report-action@1256600bb5d5e8de9ffe276c02725056cabd0f2d # v1.5.4
         with:
-          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          target: ${{ github.repository }}
+          workflow: verify-and-report.yml
+          prefix: livingproof-results-
+          limit: "20"
+          results-github-actions-version: "4.2.0"
           output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
           artifact-name: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
 
@@ -131,11 +138,11 @@ jobs:
           cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
 
       - name: Keep the first viewer at the Pages root
-        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1') && strategy.job-total > 1 && strategy.job-index == 0
+        if: (github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))) && strategy.job-total > 1 && strategy.job-index == 0
         run: cp -a "$RUNNER_TEMP/report-site$REPORT_SUBDIR/." "$RUNNER_TEMP/report-site/"
 
       - name: Stage the verified viewer for Pages
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+        if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
@@ -146,7 +153,7 @@ jobs:
 
   collect-reports:
     name: Bundle reports for Pages
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))
     needs: verify-and-report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -165,7 +172,7 @@ jobs:
 
   deploy-report:
     name: Deploy report
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))
     needs: collect-reports
     runs-on: ubuntu-24.04
     timeout-minutes: 12
