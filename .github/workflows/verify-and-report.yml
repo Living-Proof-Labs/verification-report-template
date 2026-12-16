@@ -8,6 +8,9 @@ on:
         description: Publish the generated report and its recorded data publicly on GitHub Pages
         type: boolean
         default: false
+  push:
+    branches:
+      - main
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
@@ -36,8 +39,6 @@ jobs:
           - name: mock
             robot: mock
             sim: mock
-    env:
-      REPORT_SUBDIR: ${{ strategy.job-total > 1 && format('/reports/{0}', matrix.name) || '' }}
     steps:
       - name: Check pair settings
         env:
@@ -112,52 +113,28 @@ jobs:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}
 
-      - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@1256600bb5d5e8de9ffe276c02725056cabd0f2d # v1.5.4
-        with:
-          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
-          output: ${{ runner.temp }}/report-site${{ env.REPORT_SUBDIR }}
-          artifact-name: livingproof-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
-
-      - name: Check that the report contains the original result
-        env:
-          VERIFIED_RUN: ${{ steps.verify.outputs.run_json }}
-          TRIAL_ID: ${{ steps.verify.outputs.run_id }}
-          RESULTS_ARTIFACT: ${{ steps.results.outputs.artifact-name }}
-        run: |
-          test "$RESULTS_ARTIFACT" = "livingproof-results-$TRIAL_ID-r1"
-          report="$RUNNER_TEMP/report-site$REPORT_SUBDIR"
-          test -s "$report/index.html"
-          cmp "$VERIFIED_RUN" "$report/runs/$TRIAL_ID/run.json"
-
-      - name: Keep the first viewer at the Pages root
-        if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1') && strategy.job-total > 1 && strategy.job-index == 0
-        run: cp -a "$RUNNER_TEMP/report-site$REPORT_SUBDIR/." "$RUNNER_TEMP/report-site/"
-
-      - name: Stage the verified viewer for Pages
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
-          path: ${{ runner.temp }}/report-site
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
-  collect-reports:
-    name: Bundle reports for Pages
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
+  report:
+    name: Assemble report
     needs: verify-and-report
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - name: Render the saved results
+        uses: Living-Proof-Labs/report-action@792e24a0c5c854f0088911b471751463031f3417 # v1.6.0
         with:
-          pattern: pages-report-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/report-site
-          merge-multiple: true
+          target: ${{ github.repository }}
+          workflow: verify-and-report.yml
+          prefix: livingproof-results-
+          limit: "20"
+          results-github-actions-version: "4.2.0"
+          image: ${{ env.RUNTIME }}
+          output: ${{ runner.temp }}/report-site
+
+      - name: Check that the report was assembled
+        run: test -s "$RUNNER_TEMP/report-site/index.html"
 
       - name: Package the reports for Pages
+        if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/report-site
@@ -165,8 +142,8 @@ jobs:
 
   deploy-report:
     name: Deploy report
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish-pages && github.run_attempt == '1'
-    needs: collect-reports
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish-pages))
+    needs: report
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
