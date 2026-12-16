@@ -126,7 +126,7 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@1256600bb5d5e8de9ffe276c02725056cabd0f2d # v1.5.4
+        uses: Living-Proof-Labs/report-action@f2a6c3756a35eed3d9349d3f7588e4f576496e97 # v1.5.6
         with:
           target: ${{ github.repository }}
           workflow: verify-and-report.yml
