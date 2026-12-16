@@ -119,20 +119,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Set up Living Proof
-        uses: Living-Proof-Labs/livingproof/.github/actions/system-test@bc90c336870ed4fa3c53bcab3d2bacb197b3f7d9 # v17.0.8
-        with:
-          step: setup-shim
-          image: ${{ env.RUNTIME }}
-
       - name: Render the saved results
-        uses: Living-Proof-Labs/report-action@f2a6c3756a35eed3d9349d3f7588e4f576496e97 # v1.5.6
+        uses: Living-Proof-Labs/report-action@792e24a0c5c854f0088911b471751463031f3417 # v1.6.0
         with:
           target: ${{ github.repository }}
           workflow: verify-and-report.yml
           prefix: livingproof-results-
           limit: "20"
           results-github-actions-version: "4.2.0"
+          image: ${{ env.RUNTIME }}
           output: ${{ runner.temp }}/report-site
 
       - name: Check that the report was assembled
