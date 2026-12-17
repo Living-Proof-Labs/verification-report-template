@@ -24,13 +24,13 @@ The [workflow](.github/workflows/verify-and-report.yml) has four steps: check ou
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.9" },
-    { "package": "livingproof-evaluator-scenario", "version": "2.2.5" }
+    { "package": "livingproof-evaluator-run", "version": "3.1.14" },
+    { "package": "livingproof-evaluator-scenario", "version": "2.2.7" }
   ]
 }
 ```
 
-The config only names things by `id@version`: the robot, the simulator, the scenario, the world and the evaluators. The packages come from the pinned Living Proof image (`RUNTIME` in the workflow), so there are no copies of profiles, worlds or descriptors in your repo. Each version must match what is installed in the image, and the verifier stops before it runs anything if one does not.
+The config only names things by `id@version`: the robot, the simulator, the scenario, the world and the evaluators. The packages come from the pinned Living Proof image (`RUNTIME` in the workflow), so there are no copies of profiles, worlds or descriptors in your repo. The robot, simulator and evaluator versions must be the exact package versions installed in the image, and the scenario revision and world version must be ones the image's installed catalogs ship. If any of them is not, the verifier stops before it runs anything and writes no run. When you move `RUNTIME` to a new image, update the versions in the config to match it.
 
 The example runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v5.0.0/specs/scenarios/walk-hallway) scenario, revision 0.2.0, with a Unitree G1 in MuJoCo in the open hallway world. The scenario sets the command and the time limit, and the report shows each step's verdict with a video of the trial.
 

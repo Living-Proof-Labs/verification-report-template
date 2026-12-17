@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.0.21@sha256:7787813c17ec4062c6ebb117f9f6ca73181bdbed33e70c65f3c60effdc55cb60
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.1.1@sha256:261b1d398b9a7b3c74e8914be15627b157e5d88b6aa0c74a6431bdb1d2d54bc7
 
 jobs:
   verify-and-report:
@@ -35,10 +35,6 @@ jobs:
           config: .github/livingproof/verify.json
           output: ${{ runner.temp }}/livingproof-results
           image: ${{ env.RUNTIME }}
-          # Temporary: the pinned image predates world references (livingproof-worlds#89).
-          # Delete these two lines once the image carries them.
-          verifier-version: "20.8.0"
-          packages: livingproof-evaluator-run=3.1.9 livingproof-evaluator-scenario=2.2.5
 
       - name: Save results
         id: results
