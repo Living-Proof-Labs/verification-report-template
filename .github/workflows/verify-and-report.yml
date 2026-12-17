@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish-pages:
-        description: Publish this run and recent selected History on GitHub Pages
+        description: Publish the report and recent main History on GitHub Pages
         type: boolean
         default: false
   pull_request:
@@ -51,18 +51,19 @@ jobs:
         with:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}
-          artifact-name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && format('livingproof-results-pages-{0}-r1', steps.verify.outputs.run_id) || '' }}
 
       - name: Report
         uses: Living-Proof-Labs/report-action@a0260bd1b2977a5639f75582ba8594446ef95575 # v1.10.0
         with:
-          target: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && github.repository || format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) }}
-          prefix: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && 'livingproof-results-pages-' || '' }}
-          limit: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && '20' || '' }}
-          results-github-actions-version: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && '4.6.0' || '' }}
+          # On main, Report Action infers this workflow and the standard Results names.
+          # Off main, render the exact run so a PR still previews its own changes.
+          target: ${{ github.ref == 'refs/heads/main' && github.repository || format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) }}
+          # The action defaults to one run; this view shows recent History.
+          limit: '20'
           output: ${{ runner.temp }}/livingproof-report
           image: ${{ env.RUNTIME }}
 
+      # Do not deploy an older-only site if GitHub has not indexed this run's artifact yet.
       - name: Check this run is present in History
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages }}
         env:
