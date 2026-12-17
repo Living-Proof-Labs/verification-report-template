@@ -1,24 +1,7 @@
 {
   "format": "livingproof-verifier-config/2.0.0",
-  "trial": {
-    "name": "g1-mujoco",
-    "robot": "unitree-g1@5.0.12",
-    "sim": "mujoco@9.3.7",
-    "configuration": "playground",
-    "scenario": "walk-hallway@0.2.0",
-    "world": {
-      "id": "hallway-open",
-      "version": "0.2.0"
-    }
-  },
+  "trial": { "name": "mock", "robot": "mock@4.0.11", "sim": "mock@5.1.11" },
   "evaluators": [
-    {
-      "package": "livingproof-evaluator-run",
-      "version": "3.1.9"
-    },
-    {
-      "package": "livingproof-evaluator-scenario",
-      "version": "2.2.5"
-    }
+    { "package": "livingproof-evaluator", "version": "4.3.17", "id": "mock-evaluator-pass" }
   ]
 }
