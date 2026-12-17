@@ -38,7 +38,7 @@ jobs:
           # Temporary: the pinned image predates world references (livingproof-worlds#89).
           # Delete these two lines once the image carries them.
           verifier-version: "20.8.0"
-          packages: livingproof-evaluator-scenario=2.2.5
+          packages: livingproof-evaluator-run=3.1.9 livingproof-evaluator-scenario=2.2.5
 
       - name: Save results
         id: results

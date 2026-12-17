@@ -24,7 +24,7 @@ The [workflow](.github/workflows/verify-and-report.yml) has four steps: check ou
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.8" },
+    { "package": "livingproof-evaluator-run", "version": "3.1.9" },
     { "package": "livingproof-evaluator-scenario", "version": "2.2.5" }
   ]
 }
