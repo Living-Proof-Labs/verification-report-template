@@ -6,9 +6,9 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 
 1. Click **Use this template** to create a repo.
 2. To publish a report, set **Settings → Pages → Source** to **GitHub Actions** once.
-3. Go to **Actions → Verify and report → Run workflow**, choose `main`, and select **Publish this report and its evidence on GitHub Pages**. Open the URL on the **Deploy report** job.
+3. Go to **Actions → Verify and report → Run workflow**, choose `main`, and select **Publish this run and recent selected History on GitHub Pages**. Open the URL on the **Deploy report** job.
 
-Publishing is opt-in and replaces the Pages view with the selected run and its recorded evidence. Pull requests and runs without that option only save artifacts. To view one locally, download `livingproof-report-<run>-<attempt>`, unzip it, and serve the folder with a local web server. The original results are in `livingproof-results-<run-id>-r1`.
+Publishing is opt-in. Report Action collects up to 20 recent results from runs selected for publication on `main`; Pages serves that report and its History. Pull requests and runs without that option only save artifacts. History uses retained GitHub Actions artifacts, so expired results are no longer collected. To view one locally, download `livingproof-report-<run>-<attempt>`, unzip it, and serve the folder with a local web server. The original results are in `livingproof-results-<run-id>-r1`.
 
 ## The short version
 

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish-pages:
-        description: Publish this report and its evidence on GitHub Pages
+        description: Publish this run and recent selected History on GitHub Pages
         type: boolean
         default: false
   pull_request:
@@ -51,13 +51,23 @@ jobs:
         with:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}
+          artifact-name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && format('livingproof-results-pages-{0}-r1', steps.verify.outputs.run_id) || '' }}
 
       - name: Report
         uses: Living-Proof-Labs/report-action@a0260bd1b2977a5639f75582ba8594446ef95575 # v1.10.0
         with:
-          target: ${{ github.repository }}#${{ steps.results.outputs.artifact-id }}
+          target: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && github.repository || format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) }}
+          prefix: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && 'livingproof-results-pages-' || '' }}
+          limit: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && '20' || '' }}
+          results-github-actions-version: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages && '4.6.0' || '' }}
           output: ${{ runner.temp }}/livingproof-report
           image: ${{ env.RUNTIME }}
+
+      - name: Check this run is present in History
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages }}
+        env:
+          RUN_ID: ${{ steps.verify.outputs.run_id }}
+        run: jq -e --arg id "$RUN_ID" 'any(.runs[]; .id == $id)' "$RUNNER_TEMP/livingproof-report/index.json"
 
       - name: Package the report for Pages
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.publish-pages }}
