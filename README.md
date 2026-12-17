@@ -8,7 +8,7 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The original results are in the `livingproof-results-<run-id>-r1` artifact.
 
-To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then select **Publish the report to GitHub Pages** when running the workflow. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. PR reports are downloads only and do not enter public History.
+To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then select **Publish the report to GitHub Pages** when running the workflow. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. PR results are downloadable from their Actions run and do not enter History. PRs do not deploy to Pages.
 
 ## The short version
 

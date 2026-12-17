@@ -48,7 +48,6 @@ jobs:
           packages: livingproof-evaluator-run=3.1.9 livingproof-evaluator-scenario=2.2.5
 
       - name: Save results
-        id: results
         uses: Living-Proof-Labs/livingproof-results-github-actions@90b53c406f61c4e21c07bdf0191dea0299a66e5f # v4.6.0
         with:
           source: ${{ runner.temp }}/livingproof-results
@@ -57,8 +56,7 @@ jobs:
       - name: Report
         uses: Living-Proof-Labs/report-action@bead6d58d5ce6d34aa459c51e5a7a493dd01b18a # v1.10.1
         with:
-          # PR downloads show their own run; manual runs show default-branch History.
-          target: ${{ github.event_name == 'pull_request' && format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) || github.repository }}
+          target: ${{ github.repository }}
           limit: '20' # Report Action defaults to one run.
           output: ${{ runner.temp }}/livingproof-report
           image: ${{ env.RUNTIME }}
