@@ -5,12 +5,14 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 ## Get your first report
 
 1. Click **Use this template** to create a repo.
-2. Go to **Actions → Verify and report → Run workflow**.
-3. Download the `livingproof-report-<run>-<attempt>` artifact from the completed run, unzip it, and serve the folder with a local web server. The original results are in the `livingproof-results-<run-id>-r1` artifact.
+2. To publish a report, set **Settings → Pages → Source** to **GitHub Actions** once.
+3. Go to **Actions → Verify and report → Run workflow**, choose `main`, and select **Publish this report and its evidence on GitHub Pages**. Open the URL on the **Deploy report** job.
+
+Publishing is opt-in and replaces the Pages view with the selected run and its recorded evidence. Pull requests and runs without that option only save artifacts. To view one locally, download `livingproof-report-<run>-<attempt>`, unzip it, and serve the folder with a local web server. The original results are in `livingproof-results-<run-id>-r1`.
 
 ## The short version
 
-The [workflow](.github/workflows/verify-and-report.yml) has four steps: check out the repo, verify, save the results, and report. It is the same file in every repo. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
+The [workflow](.github/workflows/verify-and-report.yml) has four steps: check out the repo, verify, save the results, and report. An optional GitHub Pages deploy serves the report without rerunning verification. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
 
 ```json
 {
@@ -55,3 +57,5 @@ To try a mock robot and simulator instead, replace the config with:
 ## Releases
 
 The [release workflow](.github/workflows/release.yml) uses Living Proof’s Release Action and Conventional Commits to publish GitHub releases from protected `main`. Protect `main` in your new repo to enable releases. Set the `RELEASES_ENABLED` repository variable to `false` to skip publishing. No custom secret is needed.
+
+Dependency pins are updated manually after release qualification. Renovate is disabled in this template.
