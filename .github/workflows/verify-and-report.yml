@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish-pages:
-        description: Publish the report and recent main History on GitHub Pages
+        description: Publish the report to GitHub Pages
         type: boolean
         default: false
   pull_request:
@@ -18,9 +18,7 @@ permissions:
   actions: read
 
 env:
-  # Only an explicit manual run on protected main may replace the live Pages site.
-  PUBLISH_REPORT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == '1' && inputs.publish-pages }}
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.0.21@sha256:7787813c17ec4062c6ebb117f9f6ca73181bdbed33e70c65f3c60effdc55cb60
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.1.1@sha256:261b1d398b9a7b3c74e8914be15627b157e5d88b6aa0c74a6431bdb1d2d54bc7
 
 jobs:
   verify-and-report:
@@ -37,7 +35,7 @@ jobs:
 
       - name: Verify
         id: verify
-        uses: Living-Proof-Labs/verify-action@fe40ac39bf38c1ab60ef175bed74a685cbc557b9 # v1.7.1
+        uses: Living-Proof-Labs/verify-action@3e85ad7847d40e9c97f311897eb6c2bf699f8643 # v1.8.0
         with:
           # The commit checked out above; on a pull request github.sha is a temporary merge commit.
           commit: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -57,26 +55,17 @@ jobs:
           run-id: ${{ steps.verify.outputs.run_id }}
 
       - name: Report
-        uses: Living-Proof-Labs/report-action@a0260bd1b2977a5639f75582ba8594446ef95575 # v1.10.0
+        uses: Living-Proof-Labs/report-action@bead6d58d5ce6d34aa459c51e5a7a493dd01b18a # v1.10.1
         with:
-          # On main, Report Action infers this workflow and the standard Results names.
-          # Off main, render the exact run so a PR still previews its own changes.
-          target: ${{ github.ref == 'refs/heads/main' && github.repository || format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) }}
-          # The action defaults to one run; this view shows recent History.
-          limit: '20'
+          # PR downloads show their own run; manual runs show default-branch History.
+          target: ${{ github.event_name == 'pull_request' && format('{0}#{1}', github.repository, steps.results.outputs.artifact-id) || github.repository }}
+          limit: '20' # Report Action defaults to one run.
           output: ${{ runner.temp }}/livingproof-report
           image: ${{ env.RUNTIME }}
 
-      # Do not deploy an older-only site if GitHub has not indexed this run's artifact yet.
-      - name: Check this run is present in History
-        if: env.PUBLISH_REPORT == 'true'
-        env:
-          RUN_ID: ${{ steps.verify.outputs.run_id }}
-        run: jq -e --arg id "$RUN_ID" 'any(.runs[]; .id == $id)' "$RUNNER_TEMP/livingproof-report/index.json"
-
       - name: Package the report for Pages
         id: pages
-        if: env.PUBLISH_REPORT == 'true'
+        if: inputs.publish-pages
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/livingproof-report

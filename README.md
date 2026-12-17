@@ -5,14 +5,14 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 ## Get your first report
 
 1. Click **Use this template** to create a repo.
-2. To publish a report, protect `main` and set **Settings → Pages → Source** to **GitHub Actions** once.
-3. Go to **Actions → Verify and report → Run workflow**, choose `main`, and select **Publish the report and recent main History on GitHub Pages**. Open the URL on the **Deploy report** job.
+2. Go to **Actions → Verify and report → Run workflow**.
+3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The original results are in the `livingproof-results-<run-id>-r1` artifact.
 
-Publishing is opt-in. Report Action uses this workflow’s default History: up to 20 recent saved runs on `main`, including runs saved without publishing. Pull requests preview their own run and never enter public History. Pages serves the assembled report. History uses retained GitHub Actions artifacts, so expired results are no longer collected. To view one locally, download `livingproof-report-<run>-<attempt>`, unzip it, and serve the folder with a local web server. The original results are in `livingproof-results-<run-id>-r1`.
+To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then select **Publish the report to GitHub Pages** when running the workflow. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. PR reports are downloads only and do not enter public History.
 
 ## The short version
 
-The [workflow](.github/workflows/verify-and-report.yml) has four steps: check out the repo, verify, save the results, and report. An optional GitHub Pages deploy serves the report without rerunning verification. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
+The [workflow](.github/workflows/verify-and-report.yml) has four steps: check out the repo, verify, save the results, and report. It is the same file in every repo. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
 
 ```json
 {

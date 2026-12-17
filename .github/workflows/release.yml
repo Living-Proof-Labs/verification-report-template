@@ -13,4 +13,4 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.ref_protected && vars.RELEASES_ENABLED != 'false'
     permissions:
       contents: write
-    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@7a9f7321f52cd1f70aed6844120c87fcd9f30d72 # v1.5.7
+    uses: Living-Proof-Labs/release-action/.github/workflows/semantic-release.yml@4a640325acaa14e7f61ca31ac38b819e983177f1 # v1.5.17
