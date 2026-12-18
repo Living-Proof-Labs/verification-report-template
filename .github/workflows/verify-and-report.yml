@@ -20,7 +20,7 @@ permissions:
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.1.1@sha256:261b1d398b9a7b3c74e8914be15627b157e5d88b6aa0c74a6431bdb1d2d54bc7
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.3.3@sha256:cae9d26bf9205b892cfc9aaad76d93997c9c0a1ad163c6a9ebe2e66e010a28ad
 
 jobs:
   verify-and-report:
@@ -48,7 +48,7 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       - name: Save results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@90b53c406f61c4e21c07bdf0191dea0299a66e5f # v4.6.0
+        uses: Living-Proof-Labs/livingproof-results-github-actions@cd33420b6a7a08949906d3dc4244da6d584e1157 # v4.6.2
         with:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}

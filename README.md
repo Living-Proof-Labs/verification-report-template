@@ -18,21 +18,22 @@ The [workflow](.github/workflows/verify-and-report.yml) has four steps: check ou
 {
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
-    "name": "g1-mujoco",
-    "robot": "unitree-g1@5.0.12",
-    "sim": "mujoco@9.3.7",
+    "robot": "unitree-g1@5.0.15",
+    "sim": "mujoco@9.3.12",
     "configuration": "playground",
     "scenario": "walk-hallway@0.2.0",
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.14" },
-    { "package": "livingproof-evaluator-scenario", "version": "2.2.7" }
+    { "package": "livingproof-evaluator-run", "version": "3.1.22" },
+    { "package": "livingproof-evaluator-scenario", "version": "2.2.10" }
   ]
 }
 ```
 
 The config only names things by `id@version`: the robot, the simulator, the scenario, the world and the evaluators. The packages come from the pinned Living Proof image (`RUNTIME` in the workflow), so there are no copies of profiles, worlds or descriptors in your repo. The robot, simulator and evaluator versions must be the exact package versions installed in the image, and the scenario revision and world version must be ones the image's installed catalogs ship. If any of them is not, the verifier stops before it runs anything and writes no run. When you move `RUNTIME` to a new image, update the versions in the config to match it.
+
+There is no `trial.name`, so the verifier names the trial from its scenario, configuration profile, robot id and simulator id, with no versions: `walk-hallway-playground-unitree-g1-mujoco`. That name is the report history key, so it stays the same when you move to new package versions. Set `trial.name` only if you want a different name; changing it starts a new history.
 
 The example runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v5.0.0/specs/scenarios/walk-hallway) scenario, revision 0.2.0, with a Unitree G1 in MuJoCo in the open hallway world. The scenario sets the command and the time limit, and the report shows each step's verdict with a video of the trial.
 
@@ -41,9 +42,9 @@ To try a mock robot and simulator instead, replace the config with:
 ```json
 {
   "format": "livingproof-verifier-config/2.0.0",
-  "trial": { "name": "mock", "robot": "mock@4.0.11", "sim": "mock@5.1.11" },
+  "trial": { "name": "mock", "robot": "mock@4.0.15", "sim": "mock@5.1.16" },
   "evaluators": [
-    { "package": "livingproof-evaluator", "version": "4.3.17", "id": "mock-evaluator-pass" }
+    { "package": "livingproof-evaluator", "version": "4.4.5", "id": "mock-evaluator-pass" }
   ]
 }
 ```
