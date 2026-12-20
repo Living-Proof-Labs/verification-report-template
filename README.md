@@ -18,15 +18,15 @@ The [workflow](.github/workflows/verify-and-report.yml) has four steps: check ou
 {
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
-    "robot": "unitree-g1@5.0.15",
-    "sim": "mujoco@9.3.12",
+    "robot": "unitree-g1@5.0.18",
+    "sim": "mujoco@9.3.14",
     "configuration": "playground",
     "scenario": "walk-hallway@0.2.0",
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.22" },
-    { "package": "livingproof-evaluator-scenario", "version": "2.2.10" }
+    { "package": "livingproof-evaluator-run", "version": "3.1.27" },
+    { "package": "livingproof-evaluator-scenario", "version": "2.5.3" }
   ]
 }
 ```
@@ -42,9 +42,9 @@ To try a mock robot and simulator instead, replace the config with:
 ```json
 {
   "format": "livingproof-verifier-config/2.0.0",
-  "trial": { "name": "mock", "robot": "mock@4.0.15", "sim": "mock@5.1.16" },
+  "trial": { "name": "mock", "robot": "mock@4.0.17", "sim": "mock@5.1.19" },
   "evaluators": [
-    { "package": "livingproof-evaluator", "version": "4.4.5", "id": "mock-evaluator-pass" }
+    { "package": "livingproof-evaluator", "version": "4.4.8", "id": "mock-evaluator-pass" }
   ]
 }
 ```
