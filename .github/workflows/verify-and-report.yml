@@ -27,10 +27,11 @@ permissions:
   actions: read
 
 env:
-  # The released livingproof 17.8.15 image, which ships livingproof-evaluator-mcp
-  # 2.14.1 (prepare-review-history with current-results, relative report paths).
-  # No package overrides.
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.15@sha256:fd22efbe3c8fa9771653be292739494cc1f8ebbf2a57a08f508250372655c745
+  # The released livingproof 17.8.16 image, which ships livingproof-evaluator-mcp
+  # 2.14.2 and livingproof-results-github-actions 4.8.0 (prepare-review-history
+  # delegated to results-github-actions with current-results and relative report
+  # paths). No package overrides.
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.16@sha256:b2f983cd585389f71409dee85a41fa3f592501438ea1f3bf22b2ffeba6c4c6fd
 
 jobs:
   verify-and-report:
@@ -62,7 +63,7 @@ jobs:
 
       - name: Save results
         id: results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@1de1f64197dd79ee37ec3a56d26887dc68bfe390 # v4.7.2
+        uses: Living-Proof-Labs/livingproof-results-github-actions@3ec5c61be64e3cfdddcc6b953da879c49ea67f96 # v4.8.1
         with:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}
@@ -76,17 +77,19 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       # The published history is multi-run. The released prepare-review-history
-      # Action (livingproof-evaluator-mcp 2.14.1, run inside the released image)
-      # loads the default-branch history, overlays accepted review revisions and
-      # attaches the AI Agent offer to every run with relative run/<run id>/
-      # links, so no public report URL is hardcoded. current-results merges this
+      # Action (livingproof-evaluator-mcp 2.14.2, run inside the released image,
+      # refactored to delegate generic history preparation to
+      # livingproof-results-github-actions) loads the default-branch history,
+      # overlays accepted review revisions and attaches the AI Agent offer to
+      # every run with relative run/<run id>/ links, so no public report URL is
+      # hardcoded. current-results merges this
       # run's just-saved Results into the completed default-branch history, which
       # cannot list this run while the workflow is still in progress, and is used
       # alone when no default-branch history exists yet. It renders no second
       # report, so no report artifact collides.
       - name: Prepare the review-ready history
         id: history
-        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@f991150188a12f80a62f467e4a1edb5e62bc5e08 # v2.14.1
+        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@de6298cce97e6601e2c967430a1392938d21a56e # v2.14.2
         with:
           output: ${{ runner.temp }}/livingproof-review-history
           current-results: ${{ runner.temp }}/livingproof-results
@@ -120,7 +123,7 @@ jobs:
       # instead of publishing only one run.
       - name: Prepare the review-ready history
         id: history
-        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@f991150188a12f80a62f467e4a1edb5e62bc5e08 # v2.14.1
+        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@de6298cce97e6601e2c967430a1392938d21a56e # v2.14.2
         with:
           output: ${{ runner.temp }}/livingproof-review-history
           image: ${{ env.RUNTIME }}
