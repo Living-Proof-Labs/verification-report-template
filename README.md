@@ -18,15 +18,15 @@ The [workflow](.github/workflows/verify-and-report.yml) checks out the repo, ver
 {
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
-    "robot": "unitree-g1@5.2.1",
-    "sim": "mujoco@9.3.14",
+    "robot": "unitree-g1@5.3.1",
+    "sim": "mujoco@9.3.21",
     "configuration": "playground",
     "scenario": "walk-hallway@0.2.0",
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.29" },
-    { "package": "livingproof-evaluator-scenario", "version": "2.5.4" }
+    { "package": "livingproof-evaluator-run", "version": "3.2.1" },
+    { "package": "livingproof-evaluator-scenario", "version": "2.6.1" }
   ]
 }
 ```
