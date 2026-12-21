@@ -6,27 +6,27 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 
 1. Click **Use this template** to create a repo.
 2. Go to **Actions → Verify and report → Run workflow**.
-3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The original results are in the `livingproof-results-<run-id>-r1` artifact.
+3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The review-ready history, with the AI Agent review offer, is published to GitHub Pages (see below). The original results are in the `livingproof-results-<run-id>-r1` artifact.
 
 To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to your default branch. To publish from a manual run, select **Publish the report to GitHub Pages**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. PR results are downloadable from their Actions run and do not enter History. PRs do not deploy to Pages.
 
 ## The short version
 
-The [workflow](.github/workflows/verify-and-report.yml) has four steps: check out the repo, verify, save the results, and report. It is the same file in every repo. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
+The [workflow](.github/workflows/verify-and-report.yml) checks out the repo, verifies, saves the results, reports, and prepares a review-ready history with an AI Agent review offer on every run. It is the same file in every repo. Everything specific to your robot is in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
 
 ```json
 {
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
-    "robot": "unitree-g1@5.0.18",
-    "sim": "mujoco@9.3.14",
+    "robot": "unitree-g1@5.3.1",
+    "sim": "mujoco@9.3.21",
     "configuration": "playground",
     "scenario": "walk-hallway@0.2.0",
     "world": { "id": "hallway-open", "version": "0.2.0" }
   },
   "evaluators": [
-    { "package": "livingproof-evaluator-run", "version": "3.1.27" },
-    { "package": "livingproof-evaluator-scenario", "version": "2.5.3" }
+    { "package": "livingproof-evaluator-run", "version": "3.2.1" },
+    { "package": "livingproof-evaluator-scenario", "version": "2.6.1" }
   ]
 }
 ```
@@ -42,12 +42,20 @@ To try a mock robot and simulator instead, replace the config with:
 ```json
 {
   "format": "livingproof-verifier-config/2.0.0",
-  "trial": { "name": "mock", "robot": "mock@4.0.17", "sim": "mock@5.1.19" },
+  "trial": { "name": "mock", "robot": "mock@4.1.1", "sim": "mock@5.1.20" },
   "evaluators": [
-    { "package": "livingproof-evaluator", "version": "4.4.8", "id": "mock-evaluator-pass" }
+    { "package": "livingproof-evaluator", "version": "4.4.9", "id": "mock-evaluator-pass" }
   ]
 }
 ```
+
+## Review a run with an AI assistant
+
+The published report offers a review prompt. Open the report on GitHub Pages, select a run, and open the **AI Agent** tab. Copy the review prompt into your AI assistant. The prompt names that run's HTTPS URL on your report site; the link is resolved from the page you opened, so the workflows do not hardcode a report URL.
+
+The assistant helps you inspect the run and drafts a verdict (`PASS`, `FAIL`, or `ADVISORY`) with a rationale. Nothing is saved until you approve it. An approved review is submitted by dispatching [Receive a human evaluation](.github/workflows/submit-review.yml) on your default branch, from a GitHub account that can run workflows in the repo, with the inputs the prompt lists (`run_id`, `run_sha256`, `request_id`, `verdict`, `rationale`, and optionally `dry_run`, `assisting_client`, and `review_bundle`). Set `dry_run` to validate a review without saving it.
+
+A saved review becomes a new stacked revision of that run. When **Receive a human evaluation** finishes successfully on the default branch, **Verify and report** runs again and republishes the report to GitHub Pages, so the stacked revision appears in the published history. Earlier revisions stay saved.
 
 ## Bring your own robot
 

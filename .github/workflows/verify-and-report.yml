@@ -13,22 +13,34 @@ on:
   pull_request:
     paths:
       - .github/workflows/verify-and-report.yml
+      - .github/workflows/submit-review.yml
       - .github/livingproof/**
+  # Republish the review-ready history after a successful human review on the
+  # default branch, so a revision saved by submit-review.yml appears on Pages
+  # without rerunning Verify.
+  workflow_run:
+    workflows: [Receive a human evaluation]
+    types: [completed]
 
 permissions:
   contents: read
   actions: read
 
 env:
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.3@sha256:5edf14333fdd43fdb5ea28a9305cbeb1b0a071752c34610720c1dae6d2047115
+  # The released livingproof 17.8.15 image, which ships livingproof-evaluator-mcp
+  # 2.14.1 (prepare-review-history with current-results, relative report paths).
+  # No package overrides.
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.15@sha256:fd22efbe3c8fa9771653be292739494cc1f8ebbf2a57a08f508250372655c745
 
 jobs:
   verify-and-report:
     name: Verify and report
     # Follow the customer's default branch without assuming it is named main.
-    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    if: >-
+      github.event_name != 'workflow_run' &&
+      (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     outputs:
       pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
       pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
@@ -49,7 +61,8 @@ jobs:
           image: ${{ env.RUNTIME }}
 
       - name: Save results
-        uses: Living-Proof-Labs/livingproof-results-github-actions@5dca88c9b935dddcadcb411de7fd335758aed6f5 # v4.6.4
+        id: results
+        uses: Living-Proof-Labs/livingproof-results-github-actions@1de1f64197dd79ee37ec3a56d26887dc68bfe390 # v4.7.2
         with:
           source: ${{ runner.temp }}/livingproof-results
           run-id: ${{ steps.verify.outputs.run_id }}
@@ -62,18 +75,70 @@ jobs:
           output: ${{ runner.temp }}/livingproof-report
           image: ${{ env.RUNTIME }}
 
+      # The published history is multi-run. The released prepare-review-history
+      # Action (livingproof-evaluator-mcp 2.14.1, run inside the released image)
+      # loads the default-branch history, overlays accepted review revisions and
+      # attaches the AI Agent offer to every run with relative run/<run id>/
+      # links, so no public report URL is hardcoded. current-results merges this
+      # run's just-saved Results into the completed default-branch history, which
+      # cannot list this run while the workflow is still in progress, and is used
+      # alone when no default-branch history exists yet. It renders no second
+      # report, so no report artifact collides.
+      - name: Prepare the review-ready history
+        id: history
+        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@f991150188a12f80a62f467e4a1edb5e62bc5e08 # v2.14.1
+        with:
+          output: ${{ runner.temp }}/livingproof-review-history
+          current-results: ${{ runner.temp }}/livingproof-results
+          image: ${{ env.RUNTIME }}
+
       - name: Package the report for Pages
         id: pages
         if: github.event_name == 'push' || inputs.publish-pages
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
-          path: ${{ runner.temp }}/livingproof-report
+          path: ${{ runner.temp }}/livingproof-review-history
+          include-hidden-files: true
+
+  republish-reviewed-history:
+    name: Republish the review-ready history after a review
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
+      pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
+    steps:
+      # No fallback: after a review, a missing default-branch history fails
+      # instead of publishing only one run.
+      - name: Prepare the review-ready history
+        id: history
+        uses: Living-Proof-Labs/livingproof-evaluator-mcp/.github/actions/prepare-review-history@f991150188a12f80a62f467e4a1edb5e62bc5e08 # v2.14.1
+        with:
+          output: ${{ runner.temp }}/livingproof-review-history
+          image: ${{ env.RUNTIME }}
+
+      - name: Package the report for Pages
+        id: pages
+        uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
+        with:
+          path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
 
   deploy-report:
     name: Deploy report
-    needs: verify-and-report
-    if: needs.verify-and-report.outputs.pages-artifact-id != '' && needs.verify-and-report.outputs.pages-artifact-name != ''
+    needs: [verify-and-report, republish-reviewed-history]
+    if: >-
+      !cancelled() &&
+      ((needs.verify-and-report.outputs.pages-artifact-id != '' && needs.verify-and-report.outputs.pages-artifact-name != '') ||
+       (needs.republish-reviewed-history.outputs.pages-artifact-id != '' && needs.republish-reviewed-history.outputs.pages-artifact-name != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
@@ -91,4 +156,4 @@ jobs:
         id: deploy
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/deploy-pages@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
-          artifact_name: ${{ needs.verify-and-report.outputs.pages-artifact-name }}
+          artifact_name: ${{ needs.verify-and-report.outputs.pages-artifact-name || needs.republish-reviewed-history.outputs.pages-artifact-name }}
