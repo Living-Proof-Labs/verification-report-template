@@ -8,7 +8,7 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The review-ready history, with the AI Agent review offer, is published to GitHub Pages (see below). The original results are in the `livingproof-results-<run-id>-r1` artifact.
 
-To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to your default branch. To publish from a manual run, select **Publish the report to GitHub Pages**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. PR results are downloadable from their Actions run and do not enter History. PRs do not deploy to Pages.
+To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main` (edit `push.branches` in the workflow if your default branch has another name). To publish from a manual run, select **Publish the report to GitHub Pages**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. Every pull request (and merge group, if enabled) runs verification; those results are downloadable from their Actions run, do not enter History, and do not deploy to Pages.
 
 ## The short version
 
