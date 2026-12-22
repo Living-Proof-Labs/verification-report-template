@@ -32,6 +32,7 @@ env:
   # livingproof-results-github-actions 4.8.0 (prepare-review-history delegated
   # to results-github-actions with current-results and relative report paths).
   # No package overrides.
+  # TODO(draft): update RUNTIME once livingproof#494 publishes the Health evaluator image and release-qualification#55 passes
   RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.17@sha256:94335e243e7584410e61dfca88819431a9eec474db90c2cfc0c6320d800b0d27
 
 jobs:
