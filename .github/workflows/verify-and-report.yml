@@ -2,8 +2,11 @@
 name: Verify and report
 
 on:
+  # Match release.yml and the pinned review intake on main so feature-branch
+  # pushes do not emit a duplicate SKIPPED "Verify and report" check run on
+  # pull requests. Customers using another default branch can update this list.
   push:
-    branches: ['**']
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish-pages:
@@ -38,7 +41,7 @@ env:
 jobs:
   verify-and-report:
     name: Verify and report
-    # Follow the customer's default branch without assuming it is named main.
+    # Guard push events against the repository's default branch.
     if: >-
       github.event_name != 'workflow_run' &&
       (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
