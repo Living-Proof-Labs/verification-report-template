@@ -10,11 +10,12 @@ on:
         description: Publish the report to GitHub Pages
         type: boolean
         default: false
+  # Run on every pull request and merge group so a required status check covers
+  # all changes without stalling the merge queue. Neither event deploys Pages
+  # or enters default-branch history.
   pull_request:
-    paths:
-      - .github/workflows/verify-and-report.yml
-      - .github/workflows/submit-review.yml
-      - .github/livingproof/**
+  merge_group:
+    types: [checks_requested]
   # Republish the review-ready history after a successful human review on the
   # default branch, so a revision saved by submit-review.yml appears on Pages
   # without rerunning Verify.
