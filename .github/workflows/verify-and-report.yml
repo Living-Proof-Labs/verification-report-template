@@ -2,19 +2,23 @@
 name: Verify and report
 
 on:
+  # Match release.yml and the pinned review intake on main so feature-branch
+  # pushes do not emit a duplicate SKIPPED "Verify and report" check run on
+  # pull requests. Customers using another default branch can update this list.
   push:
-    branches: ['**']
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish-pages:
         description: Publish the report to GitHub Pages
         type: boolean
         default: false
+  # Run on every pull request and merge group so a required status check covers
+  # all changes without stalling the merge queue. Neither event deploys Pages
+  # or enters default-branch history.
   pull_request:
-    paths:
-      - .github/workflows/verify-and-report.yml
-      - .github/workflows/submit-review.yml
-      - .github/livingproof/**
+  merge_group:
+    types: [checks_requested]
   # Republish the review-ready history after a successful human review on the
   # default branch, so a revision saved by submit-review.yml appears on Pages
   # without rerunning Verify.
@@ -27,17 +31,17 @@ permissions:
   actions: read
 
 env:
-  # The released livingproof 17.8.17 image, which ships livingproof-reporter
-  # 5.14.0, livingproof-evaluator-mcp 2.14.3, livingproof-verifier 20.18.1, and
-  # livingproof-results-github-actions 4.8.0 (prepare-review-history delegated
+  # The released livingproof 17.9.6 image, which ships livingproof-reporter
+  # 5.16.0, livingproof-evaluator-mcp 2.14.6, livingproof-verifier 20.19.0, and
+  # livingproof-results-github-actions 4.8.2 (prepare-review-history delegated
   # to results-github-actions with current-results and relative report paths).
   # No package overrides.
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.8.17@sha256:94335e243e7584410e61dfca88819431a9eec474db90c2cfc0c6320d800b0d27
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.9.6@sha256:f47e3babd139e9d05fbf78b58ae929d161b38b5e18498c7970db80438832ab2c
 
 jobs:
   verify-and-report:
     name: Verify and report
-    # Follow the customer's default branch without assuming it is named main.
+    # Guard push events against the repository's default branch.
     if: >-
       github.event_name != 'workflow_run' &&
       (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch)
