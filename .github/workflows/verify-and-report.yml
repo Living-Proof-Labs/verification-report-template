@@ -31,12 +31,12 @@ permissions:
   actions: read
 
 env:
-  # The released livingproof 17.9.27 image, which ships livingproof-reporter
-  # 5.16.11, livingproof-evaluator-mcp 2.14.20, livingproof-verifier 20.19.10, and
+  # The released livingproof 17.9.31 image, which ships livingproof-reporter
+  # 5.16.11, livingproof-evaluator-mcp 2.14.21, livingproof-verifier 20.20.1, and
   # livingproof-results-github-actions 4.8.16 (prepare-review-history delegated
   # to results-github-actions with current-results and relative report paths).
   # No package overrides.
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.9.27@sha256:e94d986e6ef8422a8fe813b0478d662f27bf7be560866c165281ea10713f511f
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.9.31@sha256:90a9205cf9ea87b10c3b130a1e66af0e8ca93791c2c07ca31d6cc7fe8e9aaf92
 
 jobs:
   verify-and-report:
