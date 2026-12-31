@@ -8,7 +8,9 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 2. Go to **Actions → Verify and report → Run workflow**.
 3. Download the `livingproof-report-<run>-<attempt>` artifact, unzip it, and serve the folder with a local web server. The review-ready history, with the AI Agent review offer, is published to GitHub Pages (see below). The original results are in the `livingproof-results-<run-id>-r1` artifact.
 
-To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main` (edit `push.branches` in the workflow if your default branch has another name). To publish from a manual run, select **Publish the report to GitHub Pages**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. Every pull request (and merge group, if enabled) runs verification; those results are downloadable from their Actions run, do not enter History, and do not deploy to Pages.
+To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main` (edit `push.branches` in the workflow if your default branch has another name). To publish from a manual run, select **Publish the report to the configured deploy target (GitHub Pages by default)**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. Every pull request (and merge group, if enabled) runs verification; those results are downloadable from their Actions run, do not enter History, and do not deploy to Pages.
+
+GitHub Pages (and GitLab Pages for GitLab-hosted repositories) is the default for small sites and getting started. When a site approaches Pages size limits (about 1 GB on GitHub Pages) or needs longer versioned retention, follow [External static hosting](docs/external-static-hosting.md) to switch the replaceable `deploy-report` step to an object store or static host such as Amazon S3, Cloudflare R2, or Google Cloud Storage behind a CDN.
 
 ## The short version
 

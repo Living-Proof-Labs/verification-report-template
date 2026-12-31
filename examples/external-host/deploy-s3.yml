@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: Apache-2.0
+# Inactive reference replacement for the `deploy-report` job in
+# .github/workflows/verify-and-report.yml.
+#
+# Prerequisites:
+# 1. Set repository variable REPORT_DEPLOY_TARGET=external.
+# 2. Replace <full-commit-sha> with the verified commit SHA of a published
+#    aws-actions/configure-aws-credentials release, and replace the AWS role,
+#    region, bucket, optional prefix, and CloudFront distribution placeholders.
+# 3. Configure CloudFront or S3 website hosting to rewrite trailing `/` to
+#    `index.html` and return /404.html with HTTP status 404.
+# 4. See docs/external-static-hosting.md for the full static-host contract.
+
+jobs:
+  deploy-report:
+    name: Deploy report
+    needs: [verify-and-report, republish-reviewed-history]
+    if: >-
+      !cancelled() &&
+      vars.REPORT_DEPLOY_TARGET == 'external' &&
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: report-deploy-external
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      id-token: write
+    environment:
+      name: external-report-host
+      url: https://reports.example.com/
+    env:
+      SITE_ARTIFACT: ${{ needs.verify-and-report.outputs.site-artifact-name || needs.republish-reviewed-history.outputs.site-artifact-name }}
+      SITE_DIR: ${{ runner.temp }}/site
+      S3_BUCKET: <my-reports-bucket>
+      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      S3_PREFIX: ""
+      AWS_REGION: <us-east-1>
+      CLOUDFRONT_DISTRIBUTION_ID: <E1234567890ABC>
+    steps:
+      - name: Download assembled site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.SITE_ARTIFACT }}
+          path: ${{ env.SITE_DIR }}
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@<full-commit-sha> # vX.Y.Z
+        with:
+          role-to-assume: arn:aws:iam::<account-id>:role/<github-reports-deploy>
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload site in safe order (no blind --delete)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="s3://${S3_BUCKET}"
+          if [ -n "${S3_PREFIX}" ]; then
+            BASE="${BASE}/${S3_PREFIX}"
+          fi
+
+          # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
+          if [ -d "${SITE_DIR}/reports" ]; then
+            aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
+              --exclude "index.html" \
+              --exclude "index.json" \
+              --exclude "*.report-gz" \
+              --cache-control "public, max-age=31536000, immutable"
+
+            # 2. Compressed versioned JSON without Content-Encoding: gzip so
+            #    files.json SHA-256 checks and HEAD Content-Length stay exact.
+            aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
+              --exclude "*" \
+              --include "*.report-gz" \
+              --content-type "application/gzip" \
+              --cache-control "public, max-age=31536000, immutable"
+          fi
+
+          # 3. Rolling assets before mutable root pointers.
+          aws s3 sync "${SITE_DIR}" "${BASE}" \
+            --exclude "reports/*" \
+            --exclude "index.html" \
+            --exclude "index.json" \
+            --exclude "404.html" \
+            --exclude "*.report-gz" \
+            --cache-control "public, max-age=3600"
+
+          aws s3 sync "${SITE_DIR}" "${BASE}" \
+            --exclude "*" \
+            --include "*.report-gz" \
+            --exclude "reports/*" \
+            --content-type "application/gzip" \
+            --cache-control "public, max-age=3600"
+
+          # 4. Mutable entry points last with no-cache headers.
+          for path in 404.html reports/index.html reports/index.json index.html index.json; do
+            if [ -f "${SITE_DIR}/${path}" ]; then
+              aws s3 cp "${SITE_DIR}/${path}" "${BASE}/${path}" \
+                --cache-control "no-cache"
+            fi
+          done
+
+      - name: Invalidate mutable CDN paths
+        if: env.CLOUDFRONT_DISTRIBUTION_ID != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREFIX_PATH=""
+          if [ -n "${S3_PREFIX}" ]; then
+            PREFIX_PATH="/${S3_PREFIX}"
+          fi
+          aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths \
+              "${PREFIX_PATH}/" \
+              "${PREFIX_PATH}/index.html" \
+              "${PREFIX_PATH}/index.json" \
+              "${PREFIX_PATH}/reports/" \
+              "${PREFIX_PATH}/reports/index.html" \
+              "${PREFIX_PATH}/reports/index.json" \
+              "${PREFIX_PATH}/404.html"

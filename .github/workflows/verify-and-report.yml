@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       publish-pages:
-        description: Publish the report to GitHub Pages
+        description: Publish the report to the configured deploy target (GitHub Pages by default)
         type: boolean
         default: false
   # Run on every pull request and merge group so a required status check covers
@@ -50,6 +50,8 @@ jobs:
     outputs:
       pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
       pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
+      site-artifact-id: ${{ steps.site-artifact.outputs.artifact_id }}
+      site-artifact-name: ${{ steps.site-artifact.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -100,13 +102,42 @@ jobs:
           current-results: ${{ runner.temp }}/livingproof-results
           image: ${{ env.RUNTIME }}
 
+      # Replaceable deploy boundary (default: GitHub Pages).
+      # Set repository variable REPORT_DEPLOY_TARGET=external to skip Pages
+      # packaging and upload the assembled site for a custom deploy job.
+      # See docs/external-static-hosting.md and examples/external-host/.
+      - name: Validate report deploy target
+        if: github.event_name == 'push' || inputs.publish-pages || vars.REPORT_DEPLOY_TARGET != ''
+        env:
+          REPORT_DEPLOY_TARGET: ${{ vars.REPORT_DEPLOY_TARGET }}
+        shell: bash
+        run: |
+          case "${REPORT_DEPLOY_TARGET:-github-pages}" in
+            github-pages|external) ;;
+            *)
+              echo "::error::Unsupported REPORT_DEPLOY_TARGET '${REPORT_DEPLOY_TARGET}'. Set it to 'github-pages' (or leave unset) or 'external'. See docs/external-static-hosting.md." >&2
+              exit 1
+              ;;
+          esac
+
       - name: Package the report for Pages
         id: pages
-        if: github.event_name == 'push' || inputs.publish-pages
+        if: (github.event_name == 'push' || inputs.publish-pages) && (vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages')
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
+
+      - name: Upload assembled site for external host
+        id: site-artifact
+        if: (github.event_name == 'push' || inputs.publish-pages) && vars.REPORT_DEPLOY_TARGET == 'external'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
+          name: livingproof-static-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/livingproof-review-history
+          include-hidden-files: true
+          if-no-files-found: error
 
   republish-reviewed-history:
     name: Republish the review-ready history after a review
@@ -123,6 +154,8 @@ jobs:
     outputs:
       pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
       pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
+      site-artifact-id: ${{ steps.site-artifact.outputs.artifact_id }}
+      site-artifact-name: ${{ steps.site-artifact.outputs.artifact_name }}
     steps:
       # No fallback: after a review, a missing default-branch history fails
       # instead of publishing only one run.
@@ -133,18 +166,48 @@ jobs:
           output: ${{ runner.temp }}/livingproof-review-history
           image: ${{ env.RUNTIME }}
 
+      - name: Validate report deploy target
+        env:
+          REPORT_DEPLOY_TARGET: ${{ vars.REPORT_DEPLOY_TARGET }}
+        shell: bash
+        run: |
+          case "${REPORT_DEPLOY_TARGET:-github-pages}" in
+            github-pages|external) ;;
+            *)
+              echo "::error::Unsupported REPORT_DEPLOY_TARGET '${REPORT_DEPLOY_TARGET}'. Set it to 'github-pages' (or leave unset) or 'external'. See docs/external-static-hosting.md." >&2
+              exit 1
+              ;;
+          esac
+
       - name: Package the report for Pages
         id: pages
+        if: vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages'
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
 
+      - name: Upload assembled site for external host
+        id: site-artifact
+        if: vars.REPORT_DEPLOY_TARGET == 'external'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
+          name: livingproof-static-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/livingproof-review-history
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Single replaceable deployment job (default: GitHub Pages).
+  # When REPORT_DEPLOY_TARGET=external, this job is skipped and the assembled
+  # site artifact is exposed as site-artifact-name. Replace this job with an
+  # external static-host deploy job from examples/external-host/.
   deploy-report:
     name: Deploy report
     needs: [verify-and-report, republish-reviewed-history]
     if: >-
       !cancelled() &&
+      (vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages') &&
       ((needs.verify-and-report.outputs.pages-artifact-id != '' && needs.verify-and-report.outputs.pages-artifact-name != '') ||
        (needs.republish-reviewed-history.outputs.pages-artifact-id != '' && needs.republish-reviewed-history.outputs.pages-artifact-name != ''))
     runs-on: ubuntu-24.04

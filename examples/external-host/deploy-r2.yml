@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# Inactive reference replacement for the `deploy-report` job in
+# .github/workflows/verify-and-report.yml for Cloudflare R2 (S3-compatible API).
+#
+# Prerequisites:
+# 1. Set repository variable REPORT_DEPLOY_TARGET=external.
+# 2. Store bucket-scoped R2 API credentials as repository secrets:
+#    R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, and replace <...> placeholders.
+# 3. Configure a Cloudflare Worker or URL rewrite rule so trailing `/` resolves
+#    to `index.html` and missing paths return /404.html with HTTP status 404.
+# 4. See docs/external-static-hosting.md for the full static-host contract.
+
+jobs:
+  deploy-report:
+    name: Deploy report
+    needs: [verify-and-report, republish-reviewed-history]
+    if: >-
+      !cancelled() &&
+      vars.REPORT_DEPLOY_TARGET == 'external' &&
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: report-deploy-external
+      cancel-in-progress: false
+    permissions:
+      actions: read
+    environment:
+      name: external-report-host
+      url: https://reports.example.com/
+    env:
+      SITE_ARTIFACT: ${{ needs.verify-and-report.outputs.site-artifact-name || needs.republish-reviewed-history.outputs.site-artifact-name }}
+      SITE_DIR: ${{ runner.temp }}/site
+      R2_ACCOUNT_ID: <cloudflare-account-id>
+      R2_BUCKET: <my-reports-bucket>
+      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      R2_PREFIX: ""
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - name: Download assembled site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.SITE_ARTIFACT }}
+          path: ${{ env.SITE_DIR }}
+
+      - name: Upload site to R2 in safe order (no blind --delete)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          BASE="s3://${R2_BUCKET}"
+          if [ -n "${R2_PREFIX}" ]; then
+            BASE="${BASE}/${R2_PREFIX}"
+          fi
+
+          # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
+          if [ -d "${SITE_DIR}/reports" ]; then
+            aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
+              --endpoint-url "${ENDPOINT}" \
+              --exclude "index.html" \
+              --exclude "index.json" \
+              --exclude "*.report-gz" \
+              --cache-control "public, max-age=31536000, immutable"
+
+            # 2. Compressed versioned JSON without Content-Encoding: gzip so
+            #    files.json SHA-256 checks and HEAD Content-Length stay exact.
+            aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
+              --endpoint-url "${ENDPOINT}" \
+              --exclude "*" \
+              --include "*.report-gz" \
+              --content-type "application/gzip" \
+              --cache-control "public, max-age=31536000, immutable"
+          fi
+
+          # 3. Rolling assets before mutable root pointers.
+          aws s3 sync "${SITE_DIR}" "${BASE}" \
+            --endpoint-url "${ENDPOINT}" \
+            --exclude "reports/*" \
+            --exclude "index.html" \
+            --exclude "index.json" \
+            --exclude "404.html" \
+            --exclude "*.report-gz" \
+            --cache-control "public, max-age=3600"
+
+          aws s3 sync "${SITE_DIR}" "${BASE}" \
+            --endpoint-url "${ENDPOINT}" \
+            --exclude "*" \
+            --include "*.report-gz" \
+            --exclude "reports/*" \
+            --content-type "application/gzip" \
+            --cache-control "public, max-age=3600"
+
+          # 4. Mutable entry points last with no-cache headers.
+          for path in 404.html reports/index.html reports/index.json index.html index.json; do
+            if [ -f "${SITE_DIR}/${path}" ]; then
+              aws s3 cp "${SITE_DIR}/${path}" "${BASE}/${path}" \
+                --endpoint-url "${ENDPOINT}" \
+                --cache-control "no-cache"
+            fi
+          done

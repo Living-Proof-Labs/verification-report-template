@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# Inactive reference replacement for the `deploy-report` job in
+# .github/workflows/verify-and-report.yml for Google Cloud Storage + Cloud CDN.
+#
+# Prerequisites:
+# 1. Set repository variable REPORT_DEPLOY_TARGET=external.
+# 2. Replace <full-commit-sha> placeholders with verified commit SHAs of
+#    published google-github-actions/auth and google-github-actions/setup-gcloud
+#    releases, and replace the Workload Identity, bucket, and URL map values.
+# 3. Configure bucket website settings (`main_page_suffix = index.html`,
+#    `not_found_page = 404.html`) behind Cloud Load Balancing / Cloud CDN so
+#    missing paths return /404.html with HTTP status 404.
+# 4. See docs/external-static-hosting.md for the full static-host contract.
+
+jobs:
+  deploy-report:
+    name: Deploy report
+    needs: [verify-and-report, republish-reviewed-history]
+    if: >-
+      !cancelled() &&
+      vars.REPORT_DEPLOY_TARGET == 'external' &&
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: report-deploy-external
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      id-token: write
+    environment:
+      name: external-report-host
+      url: https://reports.example.com/
+    env:
+      SITE_ARTIFACT: ${{ needs.verify-and-report.outputs.site-artifact-name || needs.republish-reviewed-history.outputs.site-artifact-name }}
+      SITE_DIR: ${{ runner.temp }}/site
+      GCS_BUCKET: <my-reports-bucket>
+      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      GCS_PREFIX: ""
+      URL_MAP_NAME: <my-reports-url-map>
+    steps:
+      - name: Download assembled site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.SITE_ARTIFACT }}
+          path: ${{ env.SITE_DIR }}
+
+      - name: Authenticate to Google Cloud (OIDC)
+        uses: google-github-actions/auth@<full-commit-sha> # vX.Y.Z
+        with:
+          workload_identity_provider: projects/<project-number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+          service_account: <reports-deploy>@<project-id>.iam.gserviceaccount.com
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@<full-commit-sha> # vX.Y.Z
+
+      - name: Upload site to Cloud Storage in safe order (no blind delete)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="gs://${GCS_BUCKET}"
+          if [ -n "${GCS_PREFIX}" ]; then
+            BASE="${BASE}/${GCS_PREFIX}"
+          fi
+
+          # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
+          if [ -d "${SITE_DIR}/reports" ]; then
+            gcloud storage rsync --recursive "${SITE_DIR}/reports" "${BASE}/reports" \
+              --exclude='^(index\.html|index\.json|.*\.report-gz)$' \
+              --cache-control="public, max-age=31536000, immutable"
+
+            # 2. Compressed versioned JSON without Content-Encoding: gzip so
+            #    files.json SHA-256 checks and HEAD Content-Length stay exact.
+            find "${SITE_DIR}/reports" -type f -name '*.report-gz' -print0 | while IFS= read -r -d '' file; do
+              rel="${file#${SITE_DIR}/}"
+              gcloud storage cp "${file}" "${BASE}/${rel}" \
+                --content-type="application/gzip" \
+                --cache-control="public, max-age=31536000, immutable"
+            done
+          fi
+
+          # 3. Rolling assets before mutable root pointers.
+          gcloud storage rsync --recursive "${SITE_DIR}" "${BASE}" \
+            --exclude='^(reports/.*|index\.html|index\.json|404\.html|.*\.report-gz)$' \
+            --cache-control="public, max-age=3600"
+
+          find "${SITE_DIR}" -path "${SITE_DIR}/reports" -prune -o -type f -name '*.report-gz' -print0 | while IFS= read -r -d '' file; do
+            rel="${file#${SITE_DIR}/}"
+            gcloud storage cp "${file}" "${BASE}/${rel}" \
+              --content-type="application/gzip" \
+              --cache-control="public, max-age=3600"
+          done
+
+          # 4. Mutable entry points last with no-cache headers.
+          for path in 404.html reports/index.html reports/index.json index.html index.json; do
+            if [ -f "${SITE_DIR}/${path}" ]; then
+              gcloud storage cp "${SITE_DIR}/${path}" "${BASE}/${path}" \
+                --cache-control="no-cache"
+            fi
+          done
+
+      - name: Invalidate mutable Cloud CDN paths
+        if: env.URL_MAP_NAME != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREFIX_PATH=""
+          if [ -n "${GCS_PREFIX}" ]; then
+            PREFIX_PATH="/${GCS_PREFIX}"
+          fi
+          for path in \
+            "${PREFIX_PATH}/" \
+            "${PREFIX_PATH}/index.html" \
+            "${PREFIX_PATH}/index.json" \
+            "${PREFIX_PATH}/reports/" \
+            "${PREFIX_PATH}/reports/index.html" \
+            "${PREFIX_PATH}/reports/index.json" \
+            "${PREFIX_PATH}/404.html"; do
+            gcloud compute url-maps invalidate-cdn-cache "${URL_MAP_NAME}" \
+              --path "${path}" --async
+          done
