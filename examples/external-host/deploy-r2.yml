@@ -17,8 +17,8 @@ jobs:
     if: >-
       !cancelled() &&
       vars.REPORT_DEPLOY_TARGET == 'external' &&
-      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
-       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-id != '' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-id != '' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -34,11 +34,14 @@ jobs:
       SITE_DIR: ${{ runner.temp }}/site
       R2_ACCOUNT_ID: <cloudflare-account-id>
       R2_BUCKET: <my-reports-bucket>
-      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      # Leave empty to publish at the bucket root, or set a prefix (slashes trimmed below).
       R2_PREFIX: ""
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
+      # Required for compatibility with AWS CLI v2.23+ default CRC32 checksums on R2.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
       - name: Download assembled site artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -51,12 +54,15 @@ jobs:
         run: |
           set -euo pipefail
           ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          NORM_PREFIX="$(printf '%s' "${R2_PREFIX}" | sed -e 's|^/*||' -e 's|/*$||')"
           BASE="s3://${R2_BUCKET}"
-          if [ -n "${R2_PREFIX}" ]; then
-            BASE="${BASE}/${R2_PREFIX}"
+          if [ -n "${NORM_PREFIX}" ]; then
+            BASE="${BASE}/${NORM_PREFIX}"
           fi
 
           # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
+          #    Note: freshly extracted CI artifacts have new mtimes, so aws s3 sync may
+          #    re-upload already-finalized versioned files unless guarded by --size-only.
           if [ -d "${SITE_DIR}/reports" ]; then
             aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
               --endpoint-url "${ENDPOINT}" \

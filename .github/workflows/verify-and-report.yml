@@ -50,8 +50,8 @@ jobs:
     outputs:
       pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
       pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
-      site-artifact-id: ${{ steps.site-artifact.outputs.artifact_id }}
-      site-artifact-name: ${{ steps.site-artifact.outputs.artifact_name }}
+      site-artifact-id: ${{ steps.site-artifact.outputs.artifact-id }}
+      site-artifact-name: ${{ steps.site-artifact.outcome == 'success' && steps.site-artifact.outputs.artifact-id != '' && steps.site-artifact-meta.outputs.artifact_name || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -128,13 +128,20 @@ jobs:
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
 
+      - name: Resolve external site artifact name
+        id: site-artifact-meta
+        if: (github.event_name == 'push' || inputs.publish-pages) && vars.REPORT_DEPLOY_TARGET == 'external'
+        shell: bash
+        run: |
+          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
+          printf 'artifact_name=livingproof-static-site-%s-%s\n' "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+
       - name: Upload assembled site for external host
         id: site-artifact
         if: (github.event_name == 'push' || inputs.publish-pages) && vars.REPORT_DEPLOY_TARGET == 'external'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
-          name: livingproof-static-site-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.site-artifact-meta.outputs.artifact_name }}
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
           if-no-files-found: error
@@ -154,8 +161,8 @@ jobs:
     outputs:
       pages-artifact-id: ${{ steps.pages.outputs.artifact_id }}
       pages-artifact-name: ${{ steps.pages.outputs.artifact_name }}
-      site-artifact-id: ${{ steps.site-artifact.outputs.artifact_id }}
-      site-artifact-name: ${{ steps.site-artifact.outputs.artifact_name }}
+      site-artifact-id: ${{ steps.site-artifact.outputs.artifact-id }}
+      site-artifact-name: ${{ steps.site-artifact.outcome == 'success' && steps.site-artifact.outputs.artifact-id != '' && steps.site-artifact-meta.outputs.artifact_name || '' }}
     steps:
       # No fallback: after a review, a missing default-branch history fails
       # instead of publishing only one run.
@@ -187,13 +194,20 @@ jobs:
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
 
+      - name: Resolve external site artifact name
+        id: site-artifact-meta
+        if: vars.REPORT_DEPLOY_TARGET == 'external'
+        shell: bash
+        run: |
+          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
+          printf 'artifact_name=livingproof-static-site-%s-%s\n' "${GITHUB_RUN_ID}" "${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+
       - name: Upload assembled site for external host
         id: site-artifact
         if: vars.REPORT_DEPLOY_TARGET == 'external'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
-          name: livingproof-static-site-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.site-artifact-meta.outputs.artifact_name }}
           path: ${{ runner.temp }}/livingproof-review-history
           include-hidden-files: true
           if-no-files-found: error

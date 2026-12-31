@@ -19,8 +19,8 @@ jobs:
     if: >-
       !cancelled() &&
       vars.REPORT_DEPLOY_TARGET == 'external' &&
-      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
-       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-id != '' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-id != '' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -36,7 +36,7 @@ jobs:
       SITE_ARTIFACT: ${{ needs.verify-and-report.outputs.site-artifact-name || needs.republish-reviewed-history.outputs.site-artifact-name }}
       SITE_DIR: ${{ runner.temp }}/site
       GCS_BUCKET: <my-reports-bucket>
-      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      # Leave empty to publish at the bucket root, or set a prefix (slashes trimmed below).
       GCS_PREFIX: ""
       URL_MAP_NAME: <my-reports-url-map>
     steps:
@@ -59,9 +59,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          NORM_PREFIX="$(printf '%s' "${GCS_PREFIX}" | sed -e 's|^/*||' -e 's|/*$||')"
           BASE="gs://${GCS_BUCKET}"
-          if [ -n "${GCS_PREFIX}" ]; then
-            BASE="${BASE}/${GCS_PREFIX}"
+          if [ -n "${NORM_PREFIX}" ]; then
+            BASE="${BASE}/${NORM_PREFIX}"
           fi
 
           # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
@@ -72,6 +73,7 @@ jobs:
 
             # 2. Compressed versioned JSON without Content-Encoding: gzip so
             #    files.json SHA-256 checks and HEAD Content-Length stay exact.
+            #    For large suites, batch uploads or use gcloud storage rsync with a dedicated pass.
             find "${SITE_DIR}/reports" -type f -name '*.report-gz' -print0 | while IFS= read -r -d '' file; do
               rel="${file#${SITE_DIR}/}"
               gcloud storage cp "${file}" "${BASE}/${rel}" \
@@ -105,9 +107,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          NORM_PREFIX="$(printf '%s' "${GCS_PREFIX}" | sed -e 's|^/*||' -e 's|/*$||')"
           PREFIX_PATH=""
-          if [ -n "${GCS_PREFIX}" ]; then
-            PREFIX_PATH="/${GCS_PREFIX}"
+          if [ -n "${NORM_PREFIX}" ]; then
+            PREFIX_PATH="/${NORM_PREFIX}"
           fi
           for path in \
             "${PREFIX_PATH}/" \

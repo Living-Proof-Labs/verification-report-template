@@ -18,8 +18,8 @@ jobs:
     if: >-
       !cancelled() &&
       vars.REPORT_DEPLOY_TARGET == 'external' &&
-      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-name != '') ||
-       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
+      ((needs.verify-and-report.result == 'success' && needs.verify-and-report.outputs.site-artifact-id != '' && needs.verify-and-report.outputs.site-artifact-name != '') ||
+       (needs.republish-reviewed-history.result == 'success' && needs.republish-reviewed-history.outputs.site-artifact-id != '' && needs.republish-reviewed-history.outputs.site-artifact-name != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -35,7 +35,7 @@ jobs:
       SITE_ARTIFACT: ${{ needs.verify-and-report.outputs.site-artifact-name || needs.republish-reviewed-history.outputs.site-artifact-name }}
       SITE_DIR: ${{ runner.temp }}/site
       S3_BUCKET: <my-reports-bucket>
-      # Leave empty to publish at the bucket root, or set without leading/trailing slashes.
+      # Leave empty to publish at the bucket root, or set a prefix (slashes trimmed below).
       S3_PREFIX: ""
       AWS_REGION: <us-east-1>
       CLOUDFRONT_DISTRIBUTION_ID: <E1234567890ABC>
@@ -56,12 +56,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          NORM_PREFIX="$(printf '%s' "${S3_PREFIX}" | sed -e 's|^/*||' -e 's|/*$||')"
           BASE="s3://${S3_BUCKET}"
-          if [ -n "${S3_PREFIX}" ]; then
-            BASE="${BASE}/${S3_PREFIX}"
+          if [ -n "${NORM_PREFIX}" ]; then
+            BASE="${BASE}/${NORM_PREFIX}"
           fi
 
           # 1. Immutable versioned report files (excluding mutable catalog pointers and .report-gz).
+          #    Note: freshly extracted CI artifacts have new mtimes, so aws s3 sync may
+          #    re-upload already-finalized versioned files unless guarded by --size-only.
           if [ -d "${SITE_DIR}/reports" ]; then
             aws s3 sync "${SITE_DIR}/reports" "${BASE}/reports" \
               --exclude "index.html" \
@@ -107,9 +110,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          NORM_PREFIX="$(printf '%s' "${S3_PREFIX}" | sed -e 's|^/*||' -e 's|/*$||')"
           PREFIX_PATH=""
-          if [ -n "${S3_PREFIX}" ]; then
-            PREFIX_PATH="/${S3_PREFIX}"
+          if [ -n "${NORM_PREFIX}" ]; then
+            PREFIX_PATH="/${NORM_PREFIX}"
           fi
           aws cloudfront create-invalidation \
             --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \

@@ -10,7 +10,7 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 
 To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main` (edit `push.branches` in the workflow if your default branch has another name). To publish from a manual run, select **Publish the report to the configured deploy target (GitHub Pages by default)**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. Every pull request (and merge group, if enabled) runs verification; those results are downloadable from their Actions run, do not enter History, and do not deploy to Pages.
 
-GitHub Pages (and GitLab Pages for GitLab-hosted repositories) is the default for small sites and getting started. When a site approaches Pages size limits (about 1 GB on GitHub Pages) or needs longer versioned retention, follow [External static hosting](docs/external-static-hosting.md) to switch the replaceable `deploy-report` step to an object store or static host such as Amazon S3, Cloudflare R2, or Google Cloud Storage behind a CDN.
+GitHub Pages (and GitLab Pages for GitLab-hosted repositories) is the default for small sites and getting started. When a site approaches Pages size limits (about 1 GB on GitHub Pages) or needs longer versioned retention, follow [External static hosting](docs/external-static-hosting.md) to switch the replaceable `deploy-report` job to an object store or static host such as Amazon S3, Cloudflare R2, or Google Cloud Storage behind a Content Delivery Network (CDN).
 
 ## The short version
 

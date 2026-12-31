@@ -98,12 +98,16 @@ to maintain the exact same retention contract on external storage:
   versions forward byte for byte without rerunning verification, verifying
   stored bytes against `files.json`.
 
-> **Note:** The current template `RUNTIME` image (`livingproof:17.9.33`) ships
-> `livingproof-reporter` `5.17.0`, which predates `livingproof report versioned`.
-> To publish `/reports/<version>/` from this template, pass
-> `reporter-version: '5.25.2'` (with a compatible `livingproof-results`
-> version) or upgrade `RUNTIME` to a qualified image that bundles
-> `livingproof-reporter` `5.19.0` or newer (for example `5.25.2`).
+> **Note:** At the time of writing, the template `RUNTIME` image
+> (`livingproof:17.9.33`) ships `livingproof-reporter` `5.17.0` (which predates
+> `livingproof report versioned`) and `livingproof-results` `4.10.16`, and
+> `.github/workflows/verify-and-report.yml` pins `report-action` `v1.10.1`
+> (which does not expose versioned-report inputs). To publish
+> `/reports/<version>/` through `report-action`, bump `report-action` to
+> `v1.13.3` (or newer) and pass `reporter-version: '5.25.2'` with
+> `results-version` at `4.11.0` or newer (required by
+> `livingproof-reporter v5.25.2`), or upgrade `RUNTIME` to a qualified image
+> that bundles compatible versions.
 
 ### Stable `#run=` links and `404.html`
 
@@ -136,16 +140,22 @@ Configure these HTTP headers at the object store or CDN:
 | `*.mcap` | `Content-Type: application/octet-stream`, `Accept-Ranges: bytes` |
 | `*.report-gz` | `Content-Type: application/gzip` with **no** `Content-Encoding: gzip` header (identity transport encoding) |
 | `/reports/<version>/**` | `Cache-Control: public, max-age=31536000, immutable` (once a version is finalized) |
-| `/index.html`, `/index.json`, `/reports/index.html`, `/reports/index.json`, `/404.html` | `Cache-Control: no-cache` (or short TTL such as `max-age=60, must-revalidate`) |
+| `/index.html`, `/index.json`, `/reports/index.html`, `/reports/index.json`, `/404.html` | `Cache-Control: no-cache` (or short Time To Live (TTL) such as `max-age=60, must-revalidate`) |
+
+Default object-store CLI MIME guessing on Linux may omit `; charset=utf-8` on
+text assets and upload `.mcap` as `binary/octet-stream`; set explicit
+`--content-type` flags or CDN header rules if strict header matching is needed.
+The critical integrity rule is forcing `*.report-gz` to `application/gzip` with
+no `Content-Encoding: gzip`.
 
 **Why `*.report-gz` must not carry `Content-Encoding: gzip`:** The viewer's
 browser loader (`report_storage.js`) inspects the raw gzip magic bytes and
-decompresses via `DecompressionStream("gzip")`. More importantly,
-`livingproof report versioned --previous-site` checks `Content-Encoding` is
-empty or `identity` on `HEAD` requests and verifies SHA-256 digests of the
-exact stored bytes listed in `files.json`. If a bucket or CDN applies or strips
-`Content-Encoding: gzip`, carry-forward digest checks can fail. Also disable
-automatic CDN minification or recompression on `/reports/`.
+decompresses via `DecompressionStream("gzip")`. On `HEAD` requests,
+`livingproof report versioned --previous-site` accepts `Content-Length` only
+when `Content-Encoding` is empty or `identity`; otherwise it falls back to
+`GET`, where SHA-256 verification fails if the bucket or CDN transformed the
+stored bytes listed in `files.json`. Also disable automatic CDN minification
+or recompression on `/reports/`.
 
 If a separate web origin reads report artifacts directly, configure Cross-Origin
 Resource Sharing (CORS) for `GET` and `HEAD` (including `Range` request headers
@@ -271,9 +281,9 @@ livingproof report versioned \
 
 | Provider | Directory index rewrite | HTTP `404` page | Byte ranges (`Accept-Ranges`) | Credentials in GitHub Actions |
 | --- | --- | --- | --- | --- |
-| **Amazon S3 + CloudFront** | S3 static website endpoint or CloudFront Function rewriting trailing `/` to `/index.html` | CloudFront custom error response (`404` → `/404.html`, HTTP status `404`) or S3 website error document | Supported natively by S3 and CloudFront | OIDC (`id-token: write`) + IAM role scoped to bucket prefix |
+| **Amazon S3 + CloudFront** | CloudFront Function rewriting trailing `/` to `/index.html`, or an S3 static website endpoint behind CloudFront (the S3 website endpoint itself is HTTP-only) | CloudFront custom error response (`404` → `/404.html`, HTTP status `404`) or S3 website error document | Supported natively by S3 and CloudFront | OIDC (`id-token: write`) + Identity and Access Management (IAM) role scoped to bucket prefix |
 | **Cloudflare R2 + Custom Domain** | Cloudflare Worker or URL rewrite rule appending `index.html` on trailing `/` | Return `/404.html` body with HTTP status `404` from the Worker | Supported natively by R2 | Bucket-scoped R2 API token stored as repository secrets |
-| **Google Cloud Storage + Cloud CDN** | Bucket website configuration (`main_page_suffix = index.html`) behind Cloud Load Balancing | Bucket website configuration (`not_found_page = 404.html`) returning HTTP `404` | Supported natively by Cloud Storage | Workload Identity Federation (OIDC, `id-token: write`) |
+| **Google Cloud Storage + Cloud CDN** | Bucket website configuration (`main_page_suffix = index.html`) behind Cloud Load Balancing (applies to public/anonymous backend-bucket reads) | Bucket website configuration (`not_found_page = 404.html`) returning HTTP `404` | Supported natively by Cloud Storage | Workload Identity Federation (OIDC, `id-token: write`) |
 
 ## Verification scope and limitations
 
