@@ -13,6 +13,11 @@ on:
         description: Publish the report to the configured deploy target (GitHub Pages by default)
         type: boolean
         default: false
+      report_deploy_target:
+        description: Override the report deploy target for this run (github-pages or external)
+        type: string
+        required: false
+        default: ''
   # Run on every pull request and merge group so a required status check covers
   # all changes without stalling the merge queue. Neither event deploys Pages
   # or enters default-branch history.
@@ -140,9 +145,9 @@ jobs:
       # packaging and upload the assembled site for a custom deploy job.
       # See the external static hosting guide linked from the README.
       - name: Validate report deploy target
-        if: github.event_name == 'push' || inputs.publish-pages || vars.REPORT_DEPLOY_TARGET != ''
+        if: github.event_name == 'push' || inputs.publish-pages || inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET != ''
         env:
-          REPORT_DEPLOY_TARGET: ${{ vars.REPORT_DEPLOY_TARGET }}
+          REPORT_DEPLOY_TARGET: ${{ inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages' }}
         shell: bash
         run: |
           case "${REPORT_DEPLOY_TARGET:-github-pages}" in
@@ -155,7 +160,7 @@ jobs:
 
       - name: Package the report for Pages
         id: pages
-        if: (github.event_name == 'push' || inputs.publish-pages) && (vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages')
+        if: (github.event_name == 'push' || inputs.publish-pages) && (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'github-pages'
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
           path: ${{ runner.temp }}/livingproof-review-history
@@ -163,7 +168,7 @@ jobs:
 
       - name: Resolve external site artifact name
         id: site-artifact-meta
-        if: (github.event_name == 'push' || inputs.publish-pages) && vars.REPORT_DEPLOY_TARGET == 'external'
+        if: (github.event_name == 'push' || inputs.publish-pages) && (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'external'
         shell: bash
         run: |
           # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
@@ -171,7 +176,7 @@ jobs:
 
       - name: Upload assembled site for external host
         id: site-artifact
-        if: (github.event_name == 'push' || inputs.publish-pages) && vars.REPORT_DEPLOY_TARGET == 'external'
+        if: (github.event_name == 'push' || inputs.publish-pages) && (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'external'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.site-artifact-meta.outputs.artifact_name }}
@@ -212,7 +217,7 @@ jobs:
       # See the external static hosting guide linked from the README.
       - name: Validate report deploy target
         env:
-          REPORT_DEPLOY_TARGET: ${{ vars.REPORT_DEPLOY_TARGET }}
+          REPORT_DEPLOY_TARGET: ${{ inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages' }}
         shell: bash
         run: |
           case "${REPORT_DEPLOY_TARGET:-github-pages}" in
@@ -225,7 +230,7 @@ jobs:
 
       - name: Package the report for Pages
         id: pages
-        if: vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages'
+        if: (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'github-pages'
         uses: Living-Proof-Labs/living-proof-labs.github.io/.github/actions/upload-pages-artifact@0167a2cd0b1baef5775c319c4adcdac1af515954 # v2.6.0
         with:
           path: ${{ runner.temp }}/livingproof-review-history
@@ -233,7 +238,7 @@ jobs:
 
       - name: Resolve external site artifact name
         id: site-artifact-meta
-        if: vars.REPORT_DEPLOY_TARGET == 'external'
+        if: (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'external'
         shell: bash
         run: |
           # Distinct from livingproof-report-site- (reserved for submit-review.yml history).
@@ -241,7 +246,7 @@ jobs:
 
       - name: Upload assembled site for external host
         id: site-artifact
-        if: vars.REPORT_DEPLOY_TARGET == 'external'
+        if: (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'external'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ steps.site-artifact-meta.outputs.artifact_name }}
@@ -258,7 +263,7 @@ jobs:
     needs: [verify-and-report, republish-reviewed-history]
     if: >-
       !cancelled() &&
-      (vars.REPORT_DEPLOY_TARGET == '' || vars.REPORT_DEPLOY_TARGET == 'github-pages') &&
+      (inputs.report_deploy_target || vars.REPORT_DEPLOY_TARGET || 'github-pages') == 'github-pages' &&
       ((needs.verify-and-report.outputs.pages-artifact-id != '' && needs.verify-and-report.outputs.pages-artifact-name != '') ||
        (needs.republish-reviewed-history.outputs.pages-artifact-id != '' && needs.republish-reviewed-history.outputs.pages-artifact-name != ''))
     runs-on: ubuntu-24.04
