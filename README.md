@@ -10,6 +10,8 @@ Build robots? Run a simulation test for your robot, then see what happened in a 
 
 To publish online, set **Settings → Pages → Source** to **GitHub Actions**, then push to `main` (edit `push.branches` in the workflow if your default branch has another name). To publish from a manual run, select **Publish the report to GitHub Pages**. The deployment job links to the report. History uses the latest 20 retained saves from your default branch, including runs saved without publishing. Every pull request (and merge group, if enabled) runs verification; those results are downloadable from their Actions run, do not enter History, and do not deploy to Pages.
 
+GitHub Pages is the default publishing target. If your report site approaches the GitHub Pages size limit of about 1 GB, set the repository variable `REPORT_DEPLOY_TARGET` to `external`. The workflow then skips the Pages deployment and uploads the assembled site as `livingproof-static-site-<run_id>-<run_attempt>` for your own deploy job. See [External static hosting](https://docs.livingprooflabs.com/external-static-hosting.html).
+
 ## The short version
 
 The [workflow](.github/workflows/verify-and-report.yml) checks out the repo, verifies, saves the results, reports, and prepares a review-ready history with an AI Agent review offer on every run. It is the same file in every repo. The default robot, scenario and world are set in one config, [`.github/livingproof/verify.json`](.github/livingproof/verify.json):
