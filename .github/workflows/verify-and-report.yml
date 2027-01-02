@@ -31,15 +31,16 @@ permissions:
   actions: read
 
 env:
-  # The released livingproof 17.9.39 image, which ships livingproof-unitree-g1
+  # The released livingproof 17.9.42 image, which ships livingproof-unitree-g1
   # 5.7.1, livingproof-unitree-go1 4.7.1, livingproof-booster-t1 4.7.2,
+  # livingproof-worlds 2.7.0, livingproof-scenario-parameters 5.8.0,
   # livingproof-evaluator-health 2.3.40, livingproof-evaluator-run 3.2.13,
-  # livingproof-evaluator-scenario 2.10.2, livingproof-reporter 5.25.1,
-  # livingproof-results 4.11.3, livingproof-evaluator-mcp 2.17.0,
-  # livingproof-verifier 20.25.2, and livingproof-results-github-actions 4.8.17
+  # livingproof-evaluator-scenario 2.10.2, livingproof-reporter 5.26.3,
+  # livingproof-results 4.12.1, livingproof-evaluator-mcp 2.17.0,
+  # livingproof-verifier 20.27.1, and livingproof-results-github-actions 4.10.0
   # (prepare-review-history delegated to results-github-actions with
   # current-results and relative report paths). No package overrides.
-  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.9.39@sha256:b121121f1bec7bff111e8ca6fe28f76e4da9f4f77b2090c8d7a12212b8200de3
+  RUNTIME: ghcr.io/living-proof-labs/livingproof:17.9.42@sha256:37355a57180378e28c1ebe70c2e061127af4703e33dd255e4e8a6cd25ccf197d
 
 jobs:
   verify-and-report:
