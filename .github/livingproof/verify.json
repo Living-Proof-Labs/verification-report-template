@@ -2,12 +2,12 @@
   "format": "livingproof-verifier-config/2.0.0",
   "trial": {
     "robot": "unitree-g1@5.7.1",
-    "sim": "mujoco@9.8.1",
+    "sim": "mujoco@9.8.5",
     "configuration": "playground",
-    "scenario": "walk-hallway@0.2.0",
+    "scenario": "walk-hallway@0.3.0",
     "world": {
       "id": "hallway-open",
-      "version": "0.2.0"
+      "version": "0.9.0"
     }
   },
   "evaluators": [

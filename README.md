@@ -23,8 +23,8 @@ The [workflow](.github/workflows/verify-and-report.yml) checks out the repo, ver
     "robot": "unitree-g1@5.3.1",
     "sim": "mujoco@9.3.21",
     "configuration": "playground",
-    "scenario": "walk-hallway@0.2.0",
-    "world": { "id": "hallway-open", "version": "0.2.0" }
+    "scenario": "walk-hallway@0.3.0",
+    "world": { "id": "hallway-open", "version": "0.9.0" }
   },
   "evaluators": [
     { "package": "livingproof-evaluator-run", "version": "3.2.1" },
@@ -37,7 +37,7 @@ The config names the robot, simulator, scenario, world and evaluators by `id@ver
 
 There is no `trial.name`, so the verifier names the trial from its scenario, configuration profile, robot id and simulator id, with no versions: `walk-hallway-playground-unitree-g1-mujoco`. That name is the report history key, so it stays the same when you move to new package versions. Set `trial.name` only if you want a different name; changing it starts a new history.
 
-The example runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v5.0.0/specs/scenarios/walk-hallway) scenario, revision 0.2.0, with a Unitree G1 in MuJoCo in the open hallway world. The scenario sets the command and the time limit, and the report shows each step's verdict with a video of the trial.
+The example runs the [walk-hallway](https://github.com/Living-Proof-Labs/robot-capability-specs/tree/v6.0.1/specs/scenarios/walk-hallway) scenario, revision 0.3.0, with a Unitree G1 in MuJoCo in the open hallway world. The scenario sets the command and the time limit, and the report shows each step's verdict with a video of the trial.
 
 To try a mock robot and simulator instead, replace the config with:
 
