@@ -61,7 +61,7 @@ A saved review becomes a new stacked revision of that run. When **Receive a huma
 
 ## Add private scenarios and worlds
 
-To run your own scenario and world beside the default one, commit them as JSON files and add `.github/livingproof/verify-private.json`, which lists them under `catalog` and names them in `trial`. The workflow's private catalog steps run only when that file exists, and both runs appear in one report. See the [Burger example](https://github.com/Living-Proof-Labs/example-robotis-burger/actions/runs/53105160193) for a working private scenario and world.
+To run your own scenario and world beside the default one, commit them as JSON files and add `.github/livingproof/verify-private.json`, which lists them under `catalog` and names them in `trial`. The workflow's private catalog steps run only when that file exists, and both runs appear in one report. See the [Burger example](https://docs.livingprooflabs.com/example-robotis-burger/index.html#run=01a2d500-bab6-77b1-91fe-64e024f754d3) for a working private scenario and world.
 
 ## Bring your own robot
 
